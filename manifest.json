@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T14:15:28Z",
+  "generatedAt": "2026-12-01T19:09:15Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -1000,6 +1000,11 @@
       ],
       "changelog": [
         {
+          "version": "0.3.4",
+          "date": "2026-12-01",
+          "body": "### Added\n- **Post steps that file a result instead of importing it.** A step can now save what it made - an\n  assembled scene with several parts, for example - next to the take, without replacing the mesh\n  the definition imported. The Stages tab shows where the file is. MeshForgeCloud's Meshy Auto Split\n  is the first step that works this way.\n- **A post step knows what the take was made from.** Steps now receive the source take's model and\n  triangle count, so a step can refuse a take its vendor will not accept before anything is sent.\n\n### Compatibility\n- Changes MeshForge's public headers. Add-ons built against MeshForge 0.3.3 or earlier must be\n  updated with it: MeshForgeCloud 0.5.0, MeshForgeGarment 0.3.1, MeshForgeGarmentMetaHuman 0.1.1,\n  MeshForgeTrellis and the MeshForge toolsets, all released together."
+        },
+        {
           "version": "0.3.3",
           "date": "2026-12-01",
           "body": "### Fixed\n- A post step that turns one skeletal mesh into another (such as Parametric outfit) no longer hides the original static mesh from the steps after it, so a clothing item made later in the chain gets its pickup mesh and icon again."
@@ -1109,6 +1114,11 @@
       ],
       "changelog": [
         {
+          "version": "0.5.0",
+          "date": "2026-12-01",
+          "body": "### Added\n- **Nine ready-made workflows.** `MeshForge.Cloud.CreateWorkflowTemplates` adds Mesh Workflow assets\n  for refining a reference, four-view props, fixing one view, optimising a take, repairing UVs,\n  fresh UVs then a repaint, a textured interactive prop, a playable creature and a dense hero\n  source. Applying one sets up a definition; it never generates, uploads or imports on its own.\n- **Meshy Auto Split.** Splits a Meshy take into named, textured parts and saves the assembled scene\n  next to the take, without replacing the imported mesh. Import the scene to get one mesh per part\n  in shared coordinates, ready for a hinge.\n- **Meshy creatures.** `MeshForge.Meshy.RiggingCheck` (1 credit) says whether a take can be rigged\n  and why not; `MeshForge.Meshy.Rig` (5 credits) rigs a biped or quadruped and returns walk and run\n  clips on the same skeleton.\n- **Tripo creature walk cycles.** `MeshForge.Tripo.CreatureLocomotion` applies Tripo's walk or march\n  preset to an existing quadruped, hexapod, octopod, serpentine or aquatic rig (10 credits).\n- **Tripo parts.** Segment a Tripo take into parts, complete or repaint chosen parts, and save the\n  result as a GLB in the project.\n- **Refine a reference picture with Meshy.** Edit the chosen picture from a prompt, keeping its\n  shape and angle, before building the mesh.\n- **Tripo multi-view.** Four views of one object from a single picture, and an edit of chosen views.\n- **Post steps: Meshy UV Unwrap, Tripo Retopology (with optional UV unwrap) and Tripo Smart UV.**\n  Each shows its cost and needs approval before uploading the mesh.\n- **Tripo H3.5 Preview**, off by default: choose it only if your Tripo account can use it.\n- **Tripo chat_image_2.5.** Two new picture models, `chat_image_2.5_flare` (faster) and\n  `chat_image_2.5_sunburst` (keeps the untouched parts of an edited picture closest to the\n  original), for drawing from words and from existing pictures.\n- **Tripo image `quality` and `background`.** `quality` on chat_image_2 (low, medium, high) and the\n  2.5 models (adding xhigh and max); `background` (auto, opaque, transparent) on the 2.5 models,\n  with transparent delivered as PNG. Both are left unsent unless you choose them, so existing\n  recipes draw exactly as before, and a combination Tripo would refuse or ignore is greyed out and\n  stopped before anything is sent. Tripo publishes no price for the 2.5 models or the higher\n  quality tiers, so the estimate says the cost is unknown and the task's real charge is recorded.\n- **Meshy `auto_polycount`.** On the Smart lowpoly pipeline with T2.5 and one picture, Meshy can\n  choose the triangle count itself. Off by default; while it is on, the polygon budget is not sent.\n  Other models and text-only requests are refused before submission. The price is unchanged.\n\n### Changed\n- **Meshy 7.1 geometry.** High and Ultra now build on Meshy 7.1 when the geometry model is left\n  unpinned; Ultra adds 2K geometry on a single picture. The estimates follow Meshy's published rates\n  (8K texturing adds 15 credits, so Ultra is now 40). A saved Meshy 7 recipe keeps its pin.\n- **Smart Topology on T2.5.** A target up to 30,000 polygons for words and a single picture\n  (T2 stays at 15,000). Multi-picture requests are refused before anything is sent, and options\n  that only belong to standard generation are no longer sent with a Smart Topology request.\n- **Texture choices are independent.** The texture model and resolution are chosen apart from the\n  geometry, and combinations Meshy does not accept are refused before submission, not after paying.\n- **Tripo's Gemini picture models are gone from new recipes.** Tripo no longer lists\n  gemini-2.5-flash, gemini-3-pro or gemini-3.1-flash. A saved recipe that names one still opens,\n  but stops before sending with the model to choose instead (banana, banana_pro or banana2).\n- **Meshy Rig and Rig Check say what they accept.** The console help now states Meshy's limit of\n  380,000 triangles and that biped and quadruped rigs are both supported. A task ID carries no\n  triangle count, so remesh a standard take to 300,000 or fewer before rigging it.\n\n### Fixed\n- **Tripo's retired models.** Tripo retired H2.5 geometry, texture v2.5 and the chat_image_1 and\n  1.5 reference presets on 1 December 2026. New recipes no longer offer them; a saved recipe that\n  pins one still opens, but stops with a message to choose a replacement instead of sending a job\n  Tripo will refuse.\n- **Tripo's new texture defaults are shown as they are.** An omitted texture version and the v3.0\n  alias now run Texture v3.5 with delight off at Tripo; the step's offer and estimate say so.\n- **A retexture is never paid for twice.** Tripo keeps a task's files for at most seven days.\n  Before retexturing an unchanged take, MeshForge checks the original task with a read-only lookup\n  and, if the task is confirmed gone, sends the local GLB instead. A denied or unclear lookup stops\n  without sending anything billable, and a timeout or unclear acceptance after a paid submission\n  never triggers a second one.\n- **A brief Meshy outage no longer fails a generation.** When Meshy answers a new task with 503\n  because it cannot load the account for a moment, MeshForge sends it again up to three times\n  (after 2, 4 and 8 seconds) without holding the editor. Meshy creates no task on a 503, so this\n  never pays twice; every other failure is still reported rather than resent.\n- **Tripo results from every Tripo host are saved.** Saving a creature animation or a part mesh\n  accepted only links on `cdn.tripo3d.ai`, so a finished result served from another Tripo host\n  (such as `openapi-dl.data.tripo3d.com`) was refused and not saved. Any `https` link on\n  `tripo3d.ai` or `tripo3d.com` is now accepted, judged by its host; anything else is still refused.\n- **Meshy rig files are saved into the project.** `MeshForge.Meshy.SaveRigArtifact` downloads the\n  rigged character or a walk/run clip to `Saved/MeshForge/MeshyRig/<rig-task-id>/`, checks it is a\n  real FBX or GLB, prints the saved path and never overwrites an earlier download. It used to open\n  the link in your browser, so the file landed in the browser's Downloads folder. The old name,\n  `OpenRigArtifact`, still works and now saves the same way.\n- **Tripo edit multi-view keeps what it paid for.** The step read Tripo's answer in the wrong place\n  and wanted all four views back, so a successful edit was charged and then reported as failed. It\n  now takes only the views you edited and leaves the others exactly as they were.\n\n### Compatibility\n- Needs MeshForge 0.3.4. Update the two together.\n\n### Known issues\n- Tripo Retopology, Smart UV and retexturing a local mesh upload a GLB of at most 20 MiB. A take\n  with 4K textures is usually larger; those steps refuse it before anything is sent.\n- Tripo creature walk cycles start from a Tripo Auto Rig task made outside MeshForge. When Tripo's\n  task record leaves out the rig type, add `ATTEST_RIG` after checking your rig request."
+        },
+        {
           "version": "0.4.0",
           "date": "2026-11-19",
           "body": "### Added\n- **Aholo Lux3D, a third hosted provider.** Mesh generation on `G1` and `G1-Turbo` - from one\n  picture, from up to 32 views (`imgs`), or from words with a `style` - with `faceCount`,\n  `enablePbr`, `aiPredictSize` and `customSize` under the vendor's own names. G1-Turbo is listed at\n  1 credit (about 1.5 cents), the cheapest mesh in the plugin by far. Its key goes on the Keys page\n  beside Meshy's and Tripo's.\n- **Two Lux3D picture pipelines**: `multimodal-to-image` for a reference picture from words, a\n  picture or both, and `image-to-four-view`, which turns one picture into four views of the same\n  object for multi-view reconstruction.\n- **Two Lux3D post steps that work on any mesh**, a Meshy or Tripo take or one modelled in the\n  project: `mesh-retopology` (a face budget, quad edge flow, and a bake of base colour, metallic and\n  roughness) and `material-transfer` (repaint from a picture).\n- **Tripo Texture v3.5**, on both Tripo steps. The generators gain **texture_version**, which pins\n  the texture model independently of the model that builds the shape; the retexture step gains the\n  same choice as **model**, where it had v3.0 hard-coded. Left alone both are unsent and the vendor\n  derives them, so an existing definition keeps producing exactly what it produced.\n- **`delight`** - take the reference picture's own lighting out before painting from it, on by the\n  vendor's default. Read only by v3.5, so it is greyed out and unsent on the older texture models\n  rather than left looking applied.\n- **`texture_quality: fast`** - the fastest tier, same texture size and **the same credits** as\n  standard; what it buys is time. It exists only on v3.5, and asking for it elsewhere is refused\n  here - by the step and again by the provider - because Tripo refuses it too rather than painting\n  at standard and charging for it. The retexture step's cost line now names the tier and the texture\n  model it will send.\n\n### Compatibility\n- Needs MeshForge 0.3.2 for `material-transfer` to paint from the definition's main picture. A picture\n  chosen in the step works either way.\n\n### Known issues\n- Lux3D has no seed, and its generation, retopology bake and material transfer return no normal map.\n- Pictures and meshes are uploaded to Aholo, whose terms allow model training on uploads and generated\n  outputs. Read its terms before sending work you cannot share; the README summarizes them."
@@ -1159,6 +1169,11 @@
         }
       ],
       "changelog": [
+        {
+          "version": "0.3.1",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
         {
           "version": "0.3.0",
           "date": "2026-12-01",
@@ -1212,6 +1227,11 @@
       ],
       "changelog": [
         {
+          "version": "0.1.1",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
+        {
           "version": "0.1.0",
           "date": "2026-12-01",
           "body": "### Added\n- **Parametric outfit**, a MeshForge post step after wardrobe skinning. One wrapped garment becomes one skeletal mesh with a morph per MetaHuman body slider, plus a resizable outfit asset, a wardrobe item and a fit record. It fits bodies made with the MetaHuman sliders within about 1.3 cm of Epic's own fit, measured on bodies it was not made from.\n- Moving a face rig onto a changed body without the cloud, so a resized MetaHuman keeps its own face.\n\n### Known issues\n- Experimental. Not tested in a packaged build.\n- MetaHumans that were not made with the body sliders (rigged or scanned people) miss by 2.5\u20133.8 cm and need a per-person correction. On a plain Blueprint the outfit only fits through the Narrative wardrobe route; outside it the morph weights stay at zero.\n- A garment cut for one body type keeps that cut (a women's suit stays a women's suit on a masculine body)."
@@ -1242,6 +1262,11 @@
         }
       ],
       "changelog": [
+        {
+          "version": "0.1.1",
+          "date": "2026-12-01",
+          "body": "### Fixed\n- The toolset now reports its version from the plugin descriptor, so an agent is always told the\n  version that is installed. It was written into the code and would have gone stale on the next update.\n\n### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
         {
           "version": "0.1.0",
           "date": "2026-12-01",
@@ -1299,6 +1324,11 @@
       ],
       "changelog": [
         {
+          "version": "0.2.1",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
+        {
           "version": "0.2.0",
           "date": "2026-12-01",
           "body": "### Added\n- An agent tool to fit a Garment Outfit (FitGarmentOutfit), and access to the Garment Studio's Test tab from the command route.\n\n### Compatibility\n- Needs MeshForgeGarment 0.3.0."
@@ -1325,6 +1355,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/MeshForgeToolset",
       "versions": [
+        {
+          "version": "0.3.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetoolset-v0.3.2/MeshForgeToolset-0.3.2-UE5.8-Win64.zip",
+          "size": 197307,
+          "sha256": "cd426e949816ccc548d510d6d8a6a9bd517f92105e72e694116752f8b65ccd73",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetoolset-v0.3.2/MeshForgeToolset-0.3.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T19:08:40Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgetoolset-v0.3.2"
+        },
         {
           "version": "0.3.1",
           "engine": "5.8",
@@ -1399,6 +1441,11 @@
         }
       ],
       "changelog": [
+        {
+          "version": "0.3.2",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
         {
           "version": "0.3.1",
           "date": "2026-10-04",
@@ -1480,6 +1527,11 @@
       ],
       "changelog": [
         {
+          "version": "0.0.4",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
+        {
           "version": "0.0.3",
           "date": "2026-09-21",
           "body": "### Compatibility\n- Rebuilt against MeshForge 0.3.0, which it now needs. The 0.0.2 build was compiled against the\n  previous MeshForge and is not compatible with the new one. No change to what it does."
@@ -1556,6 +1608,11 @@
         }
       ],
       "changelog": [
+        {
+          "version": "0.0.5",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
         {
           "version": "0.0.4",
           "date": "2026-10-04",
