@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T14:10:09Z",
+  "generatedAt": "2026-12-01T14:13:26Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -3707,8 +3707,21 @@
       "dependencies": [
         "TerrainForgeMaterial"
       ],
-      "source": null,
-      "versions": [],
+      "source": "https://github.com/AutomationForgeHQ/TerrainForgeMaterialToolset",
+      "versions": [
+        {
+          "version": "0.0.1",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgematerialtoolset-v0.0.1/TerrainForgeMaterialToolset-0.0.1-UE5.8-Win64.zip",
+          "size": 125744,
+          "sha256": "d723cf8473cebef3f863417baec561891c1ae8d03b9f255809ae0f52ff6ffdaa",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgematerialtoolset-v0.0.1/TerrainForgeMaterialToolset-0.0.1-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T14:12:47Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/terrainforgematerialtoolset-v0.0.1"
+        }
+      ],
       "changelog": [
         {
           "version": "0.0.1",
