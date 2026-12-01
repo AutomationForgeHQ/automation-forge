@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T13:21:34Z",
+  "generatedAt": "2026-12-01T13:24:59Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -1843,6 +1843,18 @@
       "dependencies": [],
       "source": "https://github.com/AutomationForgeHQ/MotionForge",
       "versions": [
+        {
+          "version": "0.4.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforge-v0.4.2/MotionForge-0.4.2-UE5.8-Win64.zip",
+          "size": 2030148,
+          "sha256": "8d0fdffdd20e9bc05809d120171c4b5f0444be2b97aff4647c4bfe66d3a161a5",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforge-v0.4.2/MotionForge-0.4.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:24:21Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforge-v0.4.2"
+        },
         {
           "version": "0.4.1",
           "engine": "5.8",
