@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T13:14:14Z",
+  "generatedAt": "2026-12-01T13:18:13Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -2314,7 +2314,20 @@
         "MotionForge"
       ],
       "source": null,
-      "versions": [],
+      "versions": [
+        {
+          "version": "0.1.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgemeshy-v0.1.0/MotionForgeMeshy-0.1.0-UE5.8-Win64.zip",
+          "size": 126432,
+          "sha256": "b4f7cfce437c8cfb84f79ab97b79acf744714f9143aa2eb4490bc2d5975ffaf8",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgemeshy-v0.1.0/MotionForgeMeshy-0.1.0-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:17:52Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforgemeshy-v0.1.0"
+        }
+      ],
       "changelog": [
         {
           "version": "0.1.0",
@@ -2332,7 +2345,20 @@
         "MotionForge"
       ],
       "source": null,
-      "versions": [],
+      "versions": [
+        {
+          "version": "0.2.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "sha256": "349f7a58b37e7deb8901947e3a2ec37d92472517d0b9a611b8397ae6757f1694",
+          "size": 698693,
+          "releasedAt": "2026-12-01T13:15:58Z",
+          "url": null,
+          "symbols": null,
+          "notes": null
+        }
+      ],
       "changelog": [
         {
           "version": "0.2.0",
