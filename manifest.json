@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T19:09:15Z",
+  "generatedAt": "2026-12-01T19:11:53Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -1558,6 +1558,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/MeshForgeTrellisToolset",
       "versions": [
+        {
+          "version": "0.0.5",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetrellistoolset-v0.0.5/MeshForgeTrellisToolset-0.0.5-UE5.8-Win64.zip",
+          "size": 98809,
+          "sha256": "2be9676eae6ba7079c81a4456f3d6bb280d1f6143d78fe471567ca0b019854d6",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetrellistoolset-v0.0.5/MeshForgeTrellisToolset-0.0.5-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T19:11:19Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgetrellistoolset-v0.0.5"
+        },
         {
           "version": "0.0.4",
           "engine": "5.8",
