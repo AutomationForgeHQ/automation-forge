@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T12:30:24Z",
+  "generatedAt": "2026-12-01T12:32:06Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -3275,6 +3275,18 @@
       ],
       "source": null,
       "versions": [
+        {
+          "version": "0.1.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/surfaceforgelocal-v0.1.2/SurfaceForgeLocal-0.1.2-UE5.8-Win64.zip",
+          "size": 128148,
+          "sha256": "c2345650ef8ef6a58c49658af9e4cd6d642096308c26b388e7a88deb4d713709",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/surfaceforgelocal-v0.1.2/SurfaceForgeLocal-0.1.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T12:31:46Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/surfaceforgelocal-v0.1.2"
+        },
         {
           "version": "0.1.1",
           "engine": "5.8",
