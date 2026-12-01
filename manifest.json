@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T13:29:16Z",
+  "generatedAt": "2026-12-01T13:52:15Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -914,6 +914,18 @@
       "source": "https://github.com/AutomationForgeHQ/MeshForge",
       "versions": [
         {
+          "version": "0.3.3",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforge-v0.3.3/MeshForge-0.3.3-UE5.8-Win64.zip",
+          "size": 1533081,
+          "sha256": "fca897fc235ebe7d81139db33203bdf2165178fd93ae3b840dbae2dfa0e9a8ec",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforge-v0.3.3/MeshForge-0.3.3-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:51:33Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforge-v0.3.3"
+        },
+        {
           "version": "0.3.2",
           "engine": "5.8",
           "platform": "Win64",
@@ -1134,13 +1146,13 @@
       "source": null,
       "versions": [
         {
-          "version": "0.2.1",
+          "version": "0.3.0",
           "engine": "5.8",
           "platform": "Win64",
           "channel": "stable",
-          "sha256": "6cc3c2242a4017867bfdac6fab44eaa29c5f336634eb3fb8fcaa364fbcbc7c59",
-          "size": 732941,
-          "releasedAt": "2026-10-04T22:33:31Z",
+          "sha256": "9a5afdec332ebd868717d63eeb45c7ebac4668eeda74f987113206e29af8705d",
+          "size": 833580,
+          "releasedAt": "2026-12-01T13:49:19Z",
           "url": null,
           "symbols": null,
           "notes": null
