@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T13:52:15Z",
+  "generatedAt": "2026-12-01T13:54:48Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -1234,6 +1234,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/MeshForgeGarmentToolset",
       "versions": [
+        {
+          "version": "0.2.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgegarmenttoolset-v0.2.0/MeshForgeGarmentToolset-0.2.0-UE5.8-Win64.zip",
+          "size": 129185,
+          "sha256": "cdd97ac8baacdfe90425a5746880c038bde9b260e31b3a80e72e274d554bfa56",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgegarmenttoolset-v0.2.0/MeshForgeGarmentToolset-0.2.0-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:54:13Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgegarmenttoolset-v0.2.0"
+        },
         {
           "version": "0.1.1",
           "engine": "5.8",
