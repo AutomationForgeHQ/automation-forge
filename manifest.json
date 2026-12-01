@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T14:06:52Z",
+  "generatedAt": "2026-12-01T14:10:09Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -3251,6 +3251,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/SpeechForgeToolset",
       "versions": [
+        {
+          "version": "0.2.4",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/speechforgetoolset-v0.2.4/SpeechForgeToolset-0.2.4-UE5.8-Win64.zip",
+          "size": 187693,
+          "sha256": "549f29e5d953f845b57e7bb8f4e61b716a0fa98162b0a57a07f034249269fe0b",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/speechforgetoolset-v0.2.4/SpeechForgeToolset-0.2.4-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T14:09:35Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/speechforgetoolset-v0.2.4"
+        },
         {
           "version": "0.2.3",
           "engine": "5.8",
