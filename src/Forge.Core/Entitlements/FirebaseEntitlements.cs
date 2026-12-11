@@ -10,9 +10,8 @@ namespace Forge.Core.Entitlements;
 
 /// <summary>
 /// The account-backed provider. The stored sign-in yields an ID token; the
-/// person's record (users/{uid}, written only by the backend) lists what the
-/// account holds; the account API claims free plugins and issues download
-/// URLs. Nothing here writes Firestore — every change goes through the API.
+/// account API lists ownership, claims free plugins and issues download URLs.
+/// Using the same API for reads means the desktop sees verification errors too.
 /// </summary>
 public sealed class FirebaseEntitlements : IEntitlementProvider
 {
@@ -84,22 +83,8 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
         var owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (_account is null) return owned;
 
-        var token = await _auth.IdTokenAsync(_account.RefreshToken, ct);
-        using var req = new HttpRequestMessage(HttpMethod.Get,
-            $"{CloudConfig.FirestoreUrl}/projects/{CloudConfig.ProjectId}/databases/(default)/documents/users/{_account.Uid}");
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var resp = await _http.SendAsync(req, ct);
-        if (resp.StatusCode == HttpStatusCode.NotFound) return _owned = owned;
-        resp.EnsureSuccessStatusCode();
-        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-        if (doc.RootElement.TryGetProperty("fields", out var fields)
-            && fields.TryGetProperty("entitlements", out var ent)
-            && ent.TryGetProperty("arrayValue", out var arr)
-            && arr.TryGetProperty("values", out var values))
-        {
-            foreach (var v in values.EnumerateArray())
-                if (v.TryGetProperty("stringValue", out var sv) && sv.GetString() is { } id) owned.Add(id);
-        }
+        var me = await CallAsync<MeResponse>("me", HttpMethod.Get, null, ct);
+        if (me.Entitlements is not null) owned.UnionWith(me.Entitlements);
         return _owned = owned;
     }
 
@@ -135,11 +120,15 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
         new(d.Url, d.Sha256, d.Size, DateTimeOffset.TryParse(d.ExpiresAt, out var e) ? e : DateTimeOffset.UtcNow.AddMinutes(5));
 
     /// <summary>One call to the account API, with the ID token; an error body becomes an EntitlementException carrying its code.</summary>
-    private async Task<T> PostAsync<T>(string route, object body, CancellationToken ct)
+    private Task<T> PostAsync<T>(string route, object body, CancellationToken ct) =>
+        CallAsync<T>(route, HttpMethod.Post, body, ct);
+
+    private async Task<T> CallAsync<T>(string route, HttpMethod method, object? body, CancellationToken ct, bool retryVerification = true)
     {
-        if (_account is null) throw new EntitlementException(AnonymousEntitlements.SignInMessage, "unauthenticated");
-        var token = await _auth.IdTokenAsync(_account.RefreshToken, ct);
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"{CloudConfig.ApiUrl}/{route}") { Content = JsonContent.Create(body) };
+        var account = _account ?? throw new EntitlementException(AnonymousEntitlements.SignInMessage, "unauthenticated");
+        var token = await _auth.IdTokenAsync(account.RefreshToken, ct);
+        using var req = new HttpRequestMessage(method, $"{CloudConfig.ApiUrl}/{route}");
+        if (body is not null) req.Content = JsonContent.Create(body);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         HttpResponseMessage resp;
         try { resp = await _http.SendAsync(req, ct); }
@@ -151,12 +140,18 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
             {
                 ApiError? err = null;
                 try { err = JsonSerializer.Deserialize<ApiError>(text, Json); } catch (JsonException) { }
+                if (err?.Code == "email-verification-required" && retryVerification && _account?.Uid == account.Uid)
+                {
+                    _auth.Forget(); // the email link may have been opened after this ID token was issued
+                    return await CallAsync<T>(route, method, body, ct, retryVerification: false);
+                }
                 throw new EntitlementException(err?.Error ?? $"The account service answered {(int)resp.StatusCode}.", err?.Code ?? ((int)resp.StatusCode).ToString());
             }
             return JsonSerializer.Deserialize<T>(text, Json) ?? throw new EntitlementException("The account service answered with nothing.", "empty");
         }
     }
 
+    private sealed record MeResponse([property: JsonPropertyName("entitlements")] List<string>? Entitlements);
     private sealed record ApiError([property: JsonPropertyName("error")] string? Error, [property: JsonPropertyName("code")] string? Code);
     private sealed record ClaimResponse(
         [property: JsonPropertyName("added")] List<string> Added,

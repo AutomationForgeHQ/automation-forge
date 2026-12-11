@@ -372,7 +372,10 @@ public partial class MainViewModel : ViewModelBase
         catch (Exception ex) when (ex is EntitlementException or HttpRequestException)
         {
             _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            OwnedLine = ex.Message;
+            Owned.Clear();
+            OwnedLine = ex is EntitlementException { Code: "email-verification-required" }
+                ? "Confirm your email on the account website, then try again."
+                : ex.Message;
         }
         Rebuild();
     }
@@ -386,7 +389,11 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var account = await Handshake.SignInAsync(HubUpdater.OpenInBrowser, TimeSpan.FromMinutes(5));
-            if (account is null) { Say("Nothing arrived from the browser in five minutes; nothing changed."); return; }
+            if (account is null)
+            {
+                Say("Sign-in timed out. If you’re confirming your email, finish in the browser and then start Sign in again.");
+                return;
+            }
             _entitlements.SignIn(account);
             Say($"Signed in as {account.Email}.");
         }
