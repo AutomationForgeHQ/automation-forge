@@ -311,7 +311,7 @@ login.SetAction(async (parse, ct) =>
     var account = await Handshake.SignInAsync(
         url => { Console.WriteLine($"  {url}"); if (openBrowser) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); },
         TimeSpan.FromMinutes(5), ct);
-    if (account is null) { Console.Error.WriteLine("  Nothing arrived in five minutes; nothing changed."); return 3; }
+    if (account is null) { Console.Error.WriteLine($"  {Handshake.TimedOutMessage}"); return 3; }
     entitlements.SignIn(account);
     Console.WriteLine($"  signed in as {account.Email}");
     // The licence comes with the sign-in, as in the hub. Whatever the server says, the sign-in stands.

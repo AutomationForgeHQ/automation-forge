@@ -10,9 +10,9 @@ namespace Forge.Core.Entitlements;
 
 /// <summary>
 /// The account-backed provider. The stored sign-in yields an ID token; the
-/// person's record (users/{uid}, written only by the backend) lists what the
-/// account holds; the account API claims free plugins and issues download
-/// URLs. Nothing here writes Firestore — every change goes through the API.
+/// account API says what the account holds, claims free plugins and issues
+/// download URLs. Nothing here reads or writes the database: every question
+/// goes through the API, so the Hub hears the same answer as the website.
 /// </summary>
 public sealed class FirebaseEntitlements : IEntitlementProvider
 {
@@ -27,6 +27,14 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
         _http = http;
         _auth = new FirebaseAuth(http);
         _account = CloudConfig.Configured ? AuthState.Load() : null;
+    }
+
+    /// <summary>A session held in memory only: nothing is read from this computer. For tests and tools.</summary>
+    public FirebaseEntitlements(HttpClient http, StoredAccount? account)
+    {
+        _http = http;
+        _auth = new FirebaseAuth(http);
+        _account = account;
     }
 
     public bool IsSignedIn => _account is not null;
@@ -89,37 +97,30 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
         }
     }
 
-    /// <summary>Plugin ids on this account, from its record. Empty when signed out or nothing is recorded.</summary>
+    /// <summary>
+    /// Plugin ids on this account, from GET {api}/me. Empty when signed out or nothing is recorded. The account API
+    /// answers, not the database, so the Hub is told the same thing as the website: an account that still has to
+    /// confirm its email gets that refusal here (code email-verification-required), in words.
+    /// </summary>
     public async Task<IReadOnlySet<string>> OwnedAsync(CancellationToken ct = default)
     {
         if (_owned is not null) return _owned;
         var owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (_account is null) return owned;
 
-        var token = await _auth.IdTokenAsync(_account.RefreshToken, ct);
-        using var req = new HttpRequestMessage(HttpMethod.Get,
-            $"{CloudConfig.FirestoreUrl}/projects/{CloudConfig.ProjectId}/databases/(default)/documents/users/{_account.Uid}");
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var resp = await _http.SendAsync(req, ct);
-        if (resp.StatusCode == HttpStatusCode.NotFound) return _owned = owned;
-        resp.EnsureSuccessStatusCode();
-        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-        if (doc.RootElement.TryGetProperty("fields", out var fields)
-            && fields.TryGetProperty("entitlements", out var ent)
-            && ent.TryGetProperty("arrayValue", out var arr)
-            && arr.TryGetProperty("values", out var values))
-        {
-            foreach (var v in values.EnumerateArray())
-                if (v.TryGetProperty("stringValue", out var sv) && sv.GetString() is { } id) owned.Add(id);
-        }
+        var text = await CallAsync<string>("me", HttpMethod.Get, null, ct);
+        foreach (var id in ParseOwned(text)) owned.Add(id);
+        // The same answer carries `licensed`, so the two never disagree and the account is asked once.
+        _licensed = ParseLicensed(text);
+        _licensedRead = true;
         return _owned = owned;
     }
 
     /// <summary>
     /// The paid plugins this account holds by a licensed route (bought, gifted, Fab, a tester grant: GET {api}/me
     /// `licensed`). A paid plugin held only by a preview claim is not among them: it runs as its free tier. Null when the
-    /// answer has no such field (an API older than it), when signed out, or when the account service cannot be reached:
-    /// then whatever the account holds counts, the rule before free tiers.
+    /// answer has no such field (an API older than it), when signed out, or when the account service cannot be reached
+    /// or refuses: then whatever the account holds counts, the rule before free tiers.
     /// </summary>
     public async Task<IReadOnlySet<string>?> LicensedAsync(CancellationToken ct = default)
     {
@@ -127,19 +128,26 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
         if (_account is null) return null;
         try
         {
-            var token = await _auth.IdTokenAsync(_account.RefreshToken, ct);
-            using var req = new HttpRequestMessage(HttpMethod.Get, $"{CloudConfig.ApiUrl}/me");
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            using var resp = await _http.SendAsync(req, ct);
-            if (!resp.IsSuccessStatusCode) return null;
-            _licensed = ParseLicensed(await resp.Content.ReadAsStringAsync(ct));
-            _licensedRead = true;
+            _owned = null; // one answer for both
+            await OwnedAsync(ct);
             return _licensed;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or EntitlementException)
         {
             return null;
         }
+    }
+
+    /// <summary>`entitlements` of a GET {api}/me answer; empty when the field is not there or is not a list.</summary>
+    public static IReadOnlySet<string> ParseOwned(string json)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object
+            || !doc.RootElement.TryGetProperty("entitlements", out var list) || list.ValueKind != JsonValueKind.Array) return set;
+        foreach (var v in list.EnumerateArray())
+            if (v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } id) set.Add(id);
+        return set;
     }
 
     /// <summary>`licensed` of a GET {api}/me answer; null when the field is not there or is not a list.</summary>
@@ -193,11 +201,20 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
         };
 
     /// <summary>One call to the account API, with the ID token; an error body becomes an EntitlementException carrying its code.</summary>
-    private async Task<T> PostAsync<T>(string route, object body, CancellationToken ct)
+    private Task<T> PostAsync<T>(string route, object body, CancellationToken ct) =>
+        CallAsync<T>(route, HttpMethod.Post, body, ct);
+
+    /// <summary>
+    /// The call itself. T = string gives the answer's text as it came. A refusal for an unconfirmed email is asked
+    /// once more with a new ID token: the link may have been opened after this token was issued, and the token is what
+    /// carries "confirmed", so the person is let in without signing out.
+    /// </summary>
+    private async Task<T> CallAsync<T>(string route, HttpMethod method, object? body, CancellationToken ct, bool retryVerification = true)
     {
-        if (_account is null) throw new EntitlementException(AnonymousEntitlements.SignInMessage, "unauthenticated");
-        var token = await _auth.IdTokenAsync(_account.RefreshToken, ct);
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"{CloudConfig.ApiUrl}/{route}") { Content = JsonContent.Create(body) };
+        var account = _account ?? throw new EntitlementException(AnonymousEntitlements.SignInMessage, "unauthenticated");
+        var token = await _auth.IdTokenAsync(account.RefreshToken, ct);
+        using var req = new HttpRequestMessage(method, $"{CloudConfig.ApiUrl}/{route}");
+        if (body is not null) req.Content = JsonContent.Create(body);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         HttpResponseMessage resp;
         try { resp = await _http.SendAsync(req, ct); }
@@ -209,11 +226,27 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
             {
                 ApiError? err = null;
                 try { err = JsonSerializer.Deserialize<ApiError>(text, Json); } catch (JsonException) { }
-                throw new EntitlementException(err?.Error ?? $"The account service answered {(int)resp.StatusCode}.", err?.Code ?? ((int)resp.StatusCode).ToString());
+                if (err?.Code == EmailVerificationRequired && retryVerification && _account?.Uid == account.Uid)
+                {
+                    _auth.Forget();
+                    return await CallAsync<T>(route, method, body, ct, retryVerification: false);
+                }
+                throw new EntitlementException(
+                    err?.Code == EmailVerificationRequired ? ConfirmEmailMessage : err?.Error ?? $"The account service answered {(int)resp.StatusCode}.",
+                    err?.Code ?? ((int)resp.StatusCode).ToString());
             }
-            return JsonSerializer.Deserialize<T>(text, Json) ?? throw new EntitlementException("The account service answered with nothing.", "empty");
+            if (typeof(T) == typeof(string)) return (T)(object)text;
+            try { return JsonSerializer.Deserialize<T>(text, Json) ?? throw new EntitlementException("The account service answered with nothing.", "empty"); }
+            catch (JsonException) { throw new EntitlementException("The account service answered with something this version cannot read.", "unreadable"); }
         }
     }
+
+    /// <summary>The account API's code for a new email-and-password account whose address is not confirmed yet.</summary>
+    public const string EmailVerificationRequired = "email-verification-required";
+
+    /// <summary>What the Hub and the CLI say for it: where to go, and that nothing else is wrong.</summary>
+    public static string ConfirmEmailMessage =>
+        $"Confirm your email first: open the link we sent you, or sign in at {CloudConfig.AppUrl} to send it again. Then try again here.";
 
     private sealed record ApiError([property: JsonPropertyName("error")] string? Error, [property: JsonPropertyName("code")] string? Code);
     private sealed record ClaimResponse(

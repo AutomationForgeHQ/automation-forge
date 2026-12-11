@@ -71,6 +71,13 @@ public static class Handshake
         }
     }
 
+    /// <summary>
+    /// What to say when the five minutes pass with nothing from the browser. A new account may have spent them
+    /// confirming its email, where the page does not hand the session over until that is done.
+    /// </summary>
+    public const string TimedOutMessage =
+        "Sign-in timed out; nothing changed. If you were confirming your email, finish that in the browser, then sign in here again.";
+
     /// <summary>A form body or a JSON body, checked against the one-time state.</summary>
     private static StoredAccount? Parse(string body, string state)
     {

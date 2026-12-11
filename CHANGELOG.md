@@ -38,6 +38,15 @@ each one.
   or Buy Full and Install Lite), they move to a line of their own instead of pushing the name out of the row and the
   last button past the window's edge.
 
+- **A new account that has not confirmed its email is told so.** New accounts made with email and password now
+  confirm their address before they can be used. The hub and `forge` say *Confirm your email first* with what to do,
+  where an older hub shows *403 (Forbidden)*. Once you have opened the link, press **Refresh** and you are in, with no
+  need to sign out. Accounts you already have, and Google and GitHub sign-ins, are not asked.
+
+### Changed
+- **The hub reads what your account holds from the account service**, in one request, where it read the database and
+  then asked the service as well. It shows what the website shows.
+
 ### If a tool you bought still says Lite
 Open the hub and press **Refresh** (or **Check for updates now** in the tray menu, or **Restore licence** on the
 plugin's row). The hub asks Kovati for your licence at once, and the plugin sees it within a minute and runs as
