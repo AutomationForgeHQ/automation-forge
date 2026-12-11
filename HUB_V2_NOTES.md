@@ -246,6 +246,12 @@ exists; accounts made before its `cutoff`, and Google and GitHub sign-ins, are n
 - **Confirmed, and let in without signing out.** The ID token carries "confirmed", and a token issued before the link
   was opened does not. On this refusal the token is dropped and the call made once more with a new one; a second
   refusal is final. So: confirm in the browser, press Check now (or run the command again).
+- **A bar above every page** (`MainViewModel.NeedsEmailConfirm`, `MainWindow.axaml`). While the account API answers
+  this refusal, an amber bar under the top bar says "Confirm your email to install tools. Open the link we sent you,
+  then come back here.", with **Open the account site** and **I have confirmed** (`EmailConfirmedCommand`: asks the
+  account again with a new token and says the result in the status line). It goes when the account is let in or
+  signed out. The connect page already refuses an unconfirmed account, so this is for a Hub that was signed in before
+  the rule reached its account.
 - **Sign-in that timed out** (`Handshake.TimedOutMessage`, Hub and `forge login`): "Sign-in timed out; nothing changed.
   If you were confirming your email, finish that in the browser, then sign in here again." The connect page hands the
   session over only after the account is confirmed, so the five minutes can pass there.
@@ -265,8 +271,8 @@ is untouched. Ship the website and its rules first, then this beta, then switch 
 Release notes (the pre-release page):
 
     New accounts made with email and password now confirm their address before they can be used, and the Hub says so
-    in plain words instead of an error. Confirm in the browser, press Check now, and you are in, with no need to sign
-    out. Accounts you already have, and Google and GitHub sign-ins, are not asked. The Hub also reads your account in
+    in plain words instead of an error: a bar at the top of the window, with a button to the account site. Confirm in
+    the browser, press I have confirmed, and you are in, with no need to sign out. Accounts you already have, and Google and GitHub sign-ins, are not asked. The Hub also reads your account in
     one request where it made two.
 
     Beta: installs beside the Automation Forge Hub and does not touch it.

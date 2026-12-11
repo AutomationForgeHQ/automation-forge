@@ -62,6 +62,8 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string _sourceStamp = "";
     [ObservableProperty] private string _checkedAt = "";
     [ObservableProperty] private string _status = "Ready.";
+    /// <summary>The account API refused this account until its email is confirmed: the bar above every page says so.</summary>
+    [ObservableProperty] private bool _needsEmailConfirm;
     [ObservableProperty] private bool _busy;
     [ObservableProperty] private bool _showDetails;
     [ObservableProperty] private bool _showSettings;
@@ -419,6 +421,7 @@ public partial class MainViewModel : ViewModelBase
             _owned = owned;
             // The paid plugins held by a licensed route (GET me `licensed`); null from an API without the field.
             _licensed = await _entitlements.LicensedAsync();
+            NeedsEmailConfirm = false;
             Owned.Clear();
             foreach (var id in owned.OrderBy(x => x)) Owned.Add(id);
             OwnedLine = owned.Count == 0
@@ -430,6 +433,7 @@ public partial class MainViewModel : ViewModelBase
             _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             _licensed = null;
             Owned.Clear(); // never a list from before beside a refusal
+            NeedsEmailConfirm = ex is EntitlementException { Code: FirebaseEntitlements.EmailVerificationRequired };
             OwnedLine = ex.Message;
         }
         Rebuild();
@@ -469,6 +473,14 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void OpenAccountPage() => HubUpdater.OpenInBrowser(CloudConfig.AppUrl);
 
+    /// <summary>"I have confirmed" on the bar: ask the account again, with a fresh sign-in token.</summary>
+    [RelayCommand]
+    private async Task EmailConfirmedAsync()
+    {
+        await LoadOwnedAsync();
+        Say(NeedsEmailConfirm ? "Not confirmed yet. Open the link in the email we sent you, then press this again." : "Email confirmed. Your tools are ready to install.");
+    }
+
     /// <summary>The account site's library, at the plugin: where a paid one is bought.</summary>
     internal void OpenBuyPage(string pluginId) => HubUpdater.OpenInBrowser($"{CloudConfig.PluginsUrl}#{pluginId}");
 
@@ -479,7 +491,7 @@ public partial class MainViewModel : ViewModelBase
         if (_entitlements.IsSignedIn) _ = RefreshLicenceAsync(force: true);
         else LicenceChanged();
         if (_entitlements.IsSignedIn) _ = LoadProfileAsync();
-        else { Avatar = null; AccountName = AccountEmail = AccountUid = AccountProviders = OwnedLine = ""; Owned.Clear(); _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase); _licensed = null; }
+        else { Avatar = null; AccountName = AccountEmail = AccountUid = AccountProviders = OwnedLine = ""; NeedsEmailConfirm = false; Owned.Clear(); _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase); _licensed = null; }
         Rebuild();
     }
 

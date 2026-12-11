@@ -259,7 +259,16 @@
     </Border>
 
     <!-- The page, and the drawers that slide over it from the right. -->
-    <Panel Grid.Row="1">
+    <DockPanel Grid.Row="1">
+      <!-- An account whose email is not confirmed yet cannot install: say it above every page, with the two ways out. -->
+      <Border DockPanel.Dock="Top" IsVisible="{Binding NeedsEmailConfirm}" Background="{StaticResource AmberWashBrush}" BorderBrush="{StaticResource AmberBrush}" BorderThickness="0,0,0,1" Padding="28,10,28,10">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="18">
+          <TextBlock Grid.Column="0" Text="Confirm your email to install tools. Open the link we sent you, then come back here." FontSize="13" Foreground="{StaticResource BoneBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="link amber" Content="Open the account site" Command="{Binding OpenAccountPageCommand}" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Classes="link amber" Content="I have confirmed" Command="{Binding EmailConfirmedCommand}" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+      <Panel>
       <ContentControl Content="{Binding CurrentPage}" />
 
       <!-- The search panel, 480 wide, under the field. -->
@@ -609,7 +618,8 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
-    </Panel>
+      </Panel>
+    </DockPanel>
 
     <!-- The footer (spec 3): the install target, the status line and the busy bar, the Hub's own update, Details. -->
     <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Background="{StaticResource InkBrush}">
