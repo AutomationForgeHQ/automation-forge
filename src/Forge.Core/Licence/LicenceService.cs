@@ -138,6 +138,8 @@ public sealed class LicenceService
                         LicenceSave.WriteFailed => LicenceFetchOutcome.WriteFailed,
                         _ => LicenceFetchOutcome.Invalid,
                     };
+                case HttpStatusCode.Forbidden when ErrorCode(body, EmailVerificationRequired) is not null:
+                    return LicenceFetchOutcome.EmailNotConfirmed; // nothing is wrong with the sign-in: keep the file, ask again later
                 case HttpStatusCode.Unauthorized:
                 case HttpStatusCode.Forbidden:
                     Store.Delete();
@@ -148,7 +150,7 @@ public sealed class LicenceService
                 case HttpStatusCode.NotFound:
                     return LicenceFetchOutcome.Off; // the route is not deployed yet: the same as licensing off
                 case HttpStatusCode.ServiceUnavailable:
-                    return ErrorCode(body) == "licence-off" ? LicenceFetchOutcome.Off : LicenceFetchOutcome.ServerError;
+                    return ErrorCode(body, "licence-off") is not null ? LicenceFetchOutcome.Off : LicenceFetchOutcome.ServerError;
                 default:
                     return LicenceFetchOutcome.ServerError;
             }
@@ -164,15 +166,18 @@ public sealed class LicenceService
         return wait > LicenceRules.MaxRetryAfter ? LicenceRules.MaxRetryAfter : wait;
     }
 
-    /// <summary>The API's short reason: { "code": "licence-off" } or { "error": "licence-off" }.</summary>
-    private static string? ErrorCode(byte[] body)
+    /// <summary>The account API's code for an account that has to confirm its email first (FirebaseEntitlements has the words).</summary>
+    private const string EmailVerificationRequired = "email-verification-required";
+
+    /// <summary>The API's short reason, when it is the one asked about: { "code": "licence-off" } or { "error": "licence-off" }.</summary>
+    private static string? ErrorCode(byte[] body, string wanted)
     {
         try
         {
             using var doc = JsonDocument.Parse(body);
             foreach (var name in new[] { "code", "error" })
                 if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String)
-                    if (v.GetString() == "licence-off") return "licence-off";
+                    if (v.GetString() == wanted) return wanted;
         }
         catch (JsonException) { }
         return null;

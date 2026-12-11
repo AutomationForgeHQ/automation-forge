@@ -400,6 +400,7 @@ licenceRefresh.SetAction(async (parse, ct) =>
         LicenceFetchOutcome.Unchanged => $"licence is current: {Paths.LicenceFile}",
         LicenceFetchOutcome.NotSignedIn => "not signed in (forge login); no licence",
         LicenceFetchOutcome.Refused => "the account was refused; the licence was removed. Sign in again (forge login)",
+        LicenceFetchOutcome.EmailNotConfirmed => $"{FirebaseEntitlements.ConfirmEmailMessage} Nothing changed",
         LicenceFetchOutcome.Invalid => "the answer did not verify, or was for another account; nothing changed",
         LicenceFetchOutcome.Off => "licences are not switched on at Kovati yet; nothing changed",
         LicenceFetchOutcome.RateLimited => "asked too often; try again later. Nothing changed",
