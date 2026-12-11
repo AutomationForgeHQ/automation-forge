@@ -30,6 +30,11 @@ public enum LicenceFetchOutcome
     Off,
     /// <summary>401 or 403: signed out on the server or the account was deleted. The stored licence was removed.</summary>
     Refused,
+    /// <summary>
+    /// 403 email-verification-required: a new email-and-password account that has not confirmed its address yet. Not a
+    /// sign-in gone bad, so the stored licence stays as it was (such an account has none) and the next call asks again.
+    /// </summary>
+    EmailNotConfirmed,
     /// <summary>429.</summary>
     RateLimited,
     /// <summary>5xx other than licence-off.</summary>
@@ -124,7 +129,7 @@ public static class LicenceRules
     public static bool RefreshDue(DateTimeOffset now, DateTimeOffset? lastSuccess, DateTimeOffset? lastServerAnswer, LicenceFetchOutcome? lastOutcome, bool haveLicenceForAccount)
     {
         // A server that said "not now" (429, 5xx, licence-off) is not asked again within the hour, whatever else holds.
-        if (lastOutcome is LicenceFetchOutcome.RateLimited or LicenceFetchOutcome.ServerError or LicenceFetchOutcome.Off
+        if (lastOutcome is LicenceFetchOutcome.RateLimited or LicenceFetchOutcome.ServerError or LicenceFetchOutcome.Off or LicenceFetchOutcome.EmailNotConfirmed
             && lastServerAnswer is { } answered && now >= answered && now - answered < RetryAfterServerAnswer)
             return false;
         if (!haveLicenceForAccount) return true;

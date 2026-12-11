@@ -87,6 +87,7 @@ public partial class MainViewModel
             LicenceFetchOutcome.Updated or LicenceFetchOutcome.Unchanged => "Licence refreshed.",
             LicenceFetchOutcome.Off => "Licences are not switched on at Kovati yet. Nothing changed.",
             LicenceFetchOutcome.Refused => "Kovati did not accept this sign-in. Sign in again.",
+            LicenceFetchOutcome.EmailNotConfirmed => Forge.Core.Entitlements.FirebaseEntitlements.ConfirmEmailMessage,
             LicenceFetchOutcome.NotSignedIn => "Sign in to get your licence.",
             LicenceFetchOutcome.Invalid => "The licence from Kovati did not check out, so the one on this computer stays.",
             LicenceFetchOutcome.WriteFailed => "The licence file is in use by another program. Try again in a moment.",

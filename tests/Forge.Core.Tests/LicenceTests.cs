@@ -518,6 +518,7 @@ public sealed class LicenceTests : IDisposable
     [InlineData(HttpStatusCode.InternalServerError, "", LicenceFetchOutcome.ServerError)]
     [InlineData(HttpStatusCode.BadGateway, "", LicenceFetchOutcome.ServerError)]
     [InlineData(HttpStatusCode.NotFound, "", LicenceFetchOutcome.Off)]
+    [InlineData(HttpStatusCode.Forbidden, """{ "error": "Confirm your email at app.kovati.dev before using your Kovati account.", "code": "email-verification-required" }""", LicenceFetchOutcome.EmailNotConfirmed)]
     public async Task Server_trouble_keeps_the_stored_licence_silently(HttpStatusCode code, string body, LicenceFetchOutcome expected)
     {
         var answer = StubHandler.Json(_key.Envelope(S, T0, Bought));

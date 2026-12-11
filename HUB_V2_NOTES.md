@@ -174,7 +174,7 @@ installed `forge licence refresh` (`--json` prints `{ outcome, exitCode, path, m
 |---|---|---|
 | 0 | A current licence is on disk (fetched now, or the same one again) | read it |
 | 4 | Not signed in, or the account was refused (401/403) | removed, or never there |
-| 5 | Not now: offline, rate limited (Retry-After), server trouble, the file was held open | as it was |
+| 5 | Not now: offline, rate limited (Retry-After), server trouble, the file was held open, the account's email is not confirmed yet | as it was |
 | 7 | The answer did not verify, or was for another account | as it was |
 | 8 | Licences are not switched on at Kovati yet | as it was |
 
@@ -249,10 +249,12 @@ exists; accounts made before its `cutoff`, and Google and GitHub sign-ins, are n
 - **Sign-in that timed out** (`Handshake.TimedOutMessage`, Hub and `forge login`): "Sign-in timed out; nothing changed.
   If you were confirming your email, finish that in the browser, then sign in here again." The connect page hands the
   session over only after the account is confirmed, so the five minutes can pass there.
-- **The licence.** `GET licence` answers the same 403, and a 403 removes the licence file as before. Only a new,
-  unconfirmed account gets it, and such an account has bought nothing.
+- **The licence.** `GET licence` answers the same 403. It is its own outcome, `LicenceFetchOutcome.EmailNotConfirmed`:
+  the licence file stays as it was (a 401, or any other 403, still removes it), the automatic check waits an hour
+  like after server trouble, and the Hub and `forge licence refresh` say the same sentence (exit 5, "not now").
 - **Tests.** `AccountAccessTests` (8): one answer for owned and licensed, the refusal and its single retry, the
-  unlock with the next token, claim refused the same way, other refusals unchanged, signed out asks nobody.
+  unlock with the next token, claim refused the same way, other refusals unchanged, signed out asks nobody. One more
+  case in `LicenceTests`: the refusal keeps the stored licence.
   `FirebaseEntitlements(http, account)` holds a session in memory only, so no test touches the sign-in on the computer.
 
 What an older Hub does (betas 1 to 7, and 0.4.4): for a new unconfirmed account its database read is refused, and it
