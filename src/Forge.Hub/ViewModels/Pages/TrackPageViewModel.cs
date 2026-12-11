@@ -181,7 +181,7 @@ public sealed partial class TrackPageViewModel : PageViewModel
             if (!ok)
             {
                 Mode = PanelMode.Ready;
-                PanelMessage = _cts.IsCancellationRequested ? "" : "Nothing arrived from the browser in five minutes. Nothing changed.";
+                PanelMessage = _cts.IsCancellationRequested ? "" : Forge.Core.Cloud.Handshake.TimedOutMessage;
                 Recompute();
                 return;
             }

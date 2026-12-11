@@ -429,6 +429,7 @@ public partial class MainViewModel : ViewModelBase
         {
             _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             _licensed = null;
+            Owned.Clear(); // never a list from before beside a refusal
             OwnedLine = ex.Message;
         }
         Rebuild();
@@ -443,7 +444,7 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var account = await Handshake.SignInAsync(HubUpdater.OpenInBrowser, TimeSpan.FromMinutes(5));
-            if (account is null) { Say("Nothing arrived from the browser in five minutes. Nothing changed."); return; }
+            if (account is null) { Say(Handshake.TimedOutMessage); return; }
             _entitlements.SignIn(account);
             Say($"Signed in as {account.Email}.");
         }

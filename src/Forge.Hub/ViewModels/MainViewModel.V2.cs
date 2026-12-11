@@ -435,7 +435,7 @@ public partial class MainViewModel
         try
         {
             var account = await Handshake.SignInAsync(HubUpdater.OpenInBrowser, TimeSpan.FromMinutes(5), ct);
-            if (account is null) { Say("Nothing arrived from the browser in five minutes. Nothing changed."); return false; }
+            if (account is null) { Say(Handshake.TimedOutMessage); return false; }
             _entitlements.SignIn(account);
             Say($"Signed in as {account.Email}.");
             AccountChanged();
@@ -587,6 +587,8 @@ public static class InstallErrors
     public static string Describe(Exception ex, string name, string folder) => ex switch
     {
         EntitlementException { Code: "unauthenticated" } => "Your sign-in ran out. Sign in again and the install continues.",
+        // A new email-and-password account that has not opened its link yet: the one next step, nothing about the tool.
+        EntitlementException { Code: FirebaseEntitlements.EmailVerificationRequired } => FirebaseEntitlements.ConfirmEmailMessage,
         EntitlementException { Code: "not-owned" } => $"{name} is not on your account.",
         // Below a free tier's floor: the account service's own sentence, as it is ("Version 0.1.0 of TerrainForge needs a licence. ...").
         EntitlementException { Code: "needs-licence" } => ex.Message,

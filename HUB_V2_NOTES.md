@@ -228,6 +228,47 @@ Release notes (the pre-release page, the form of betas 5 and 6):
 
     Beta: installs beside the Automation Forge Hub and does not touch it.
 
+## 0.5.0-beta.8: the Hub asks the account API, and says when an email is not confirmed (11 December 2026)
+
+The website's `fix/kovati-account-checkout` makes a new email-and-password account confirm its address before it can
+use the site, the Hub or a download. The account API refuses such an account with 403 `email-verification-required`,
+and the database rules refuse its direct reads. The rule is off until the document `accountPolicy/passwordVerification`
+exists; accounts made before its `cutoff`, and Google and GitHub sign-ins, are never asked.
+
+- **Ownership comes from `GET me`** (`Forge.Core/Entitlements/FirebaseEntitlements.cs`). Betas 1 to 7 and 0.4.4 read
+  `users/{uid}` straight from the database. Now `OwnedAsync` asks the account API, and the same answer gives `licensed`,
+  so the account is asked once where it was asked twice. `ParseOwned` reads `entitlements`; a plugin the manifest no
+  longer lists is not in it, which is what the website shows too.
+- **The refusal in words.** `EmailVerificationRequired` and `ConfirmEmailMessage`: "Confirm your email first: open the
+  link we sent you, or sign in at https://app.kovati.dev to send it again. Then try again here." It is the account
+  line in Settings, the install error (`InstallErrors.Describe`), and what `forge whoami`, `claim` and `install` print.
+  The account's list is emptied beside it, never left from before.
+- **Confirmed, and let in without signing out.** The ID token carries "confirmed", and a token issued before the link
+  was opened does not. On this refusal the token is dropped and the call made once more with a new one; a second
+  refusal is final. So: confirm in the browser, press Check now (or run the command again).
+- **Sign-in that timed out** (`Handshake.TimedOutMessage`, Hub and `forge login`): "Sign-in timed out; nothing changed.
+  If you were confirming your email, finish that in the browser, then sign in here again." The connect page hands the
+  session over only after the account is confirmed, so the five minutes can pass there.
+- **The licence.** `GET licence` answers the same 403, and a 403 removes the licence file as before. Only a new,
+  unconfirmed account gets it, and such an account has bought nothing.
+- **Tests.** `AccountAccessTests` (8): one answer for owned and licensed, the refusal and its single retry, the
+  unlock with the next token, claim refused the same way, other refusals unchanged, signed out asks nobody.
+  `FirebaseEntitlements(http, account)` holds a session in memory only, so no test touches the sign-in on the computer.
+
+What an older Hub does (betas 1 to 7, and 0.4.4): for a new unconfirmed account its database read is refused, and it
+shows "Response status code does not indicate success: 403 (Forbidden)" where the account's tools would be; claims and
+downloads show the API's sentence. Nothing installs, which is the rule; only the wording is poor. Every other account
+is untouched. Ship the website and its rules first, then this beta, then switch the rule on.
+
+Release notes (the pre-release page):
+
+    New accounts made with email and password now confirm their address before they can be used, and the Hub says so
+    in plain words instead of an error. Confirm in the browser, press Check now, and you are in, with no need to sign
+    out. Accounts you already have, and Google and GitHub sign-ins, are not asked. The Hub also reads your account in
+    one request where it made two.
+
+    Beta: installs beside the Automation Forge Hub and does not touch it.
+
 ## Run it beside the installed Hub
 
     git -C C:\UNREAL\AutomationForge switch hub-v2

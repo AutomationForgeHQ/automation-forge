@@ -18,7 +18,11 @@ Go to **https://app.kovati.dev** and pick one:
   nothing to type. The account takes the name and photo from there.
 - **Email and password** — type both, press *No account yet? Create one.*, then
   *Create the account*. Eight characters at least. *Forgot the password?* sends
-  a reset link.
+  a reset link. A new email-and-password account confirms its address before it
+  can be used: open the link we mail you, then press *I've confirmed* in the
+  browser. Accounts made before this rule keep working as they are, and Google
+  and GitHub sign-ins need no confirmation. If the Hub's sign-in timed out while
+  you were confirming, finish in the browser and start Sign in again in the Hub.
 
 Whichever you use first is your account; signing in later with the same email
 through a different provider joins it to the same account.
@@ -86,8 +90,8 @@ the request that asked for it; anything else is refused.
 
 The session is kept in `%LOCALAPPDATA%\AutomationForge\account.bin`, protected
 with Windows DPAPI under your Windows user. From it Kovati Hub mints an hour-long
-ID token whenever it needs one, reads your account's record (what it holds)
-from the project's database, and asks the account API for each download: the
+ID token whenever it needs one, asks the account API what your account holds,
+and asks it again for each download: the
 API checks the account holds the plugin and answers with a URL that lives for
 a few minutes. The manifest's own URLs are where the API finds the package,
 not where a client fetches it. Signing out deletes the file; the account site
