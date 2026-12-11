@@ -93,7 +93,16 @@
     </Border>
 
     <!-- Body: sets on the left, the selected set on the right; settings slide over from the right -->
-    <Panel Grid.Row="2">
+    <DockPanel Grid.Row="2">
+      <!-- An account whose email is not confirmed yet cannot install: say it above every page, with the two ways out. -->
+      <Border DockPanel.Dock="Top" IsVisible="{Binding NeedsEmailConfirm}" Background="#26EBAA28" BorderBrush="{StaticResource AmberBrush}" BorderThickness="0,0,0,1" Padding="28,10,28,10">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="18">
+          <TextBlock Grid.Column="0" Text="Confirm your email to install tools. Open the link we sent you, then come back here." FontSize="13" Foreground="{StaticResource BoneBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="link amber" Content="Open the account site" Command="{Binding OpenAccountPageCommand}" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Classes="link amber" Content="I have confirmed" Command="{Binding EmailConfirmedCommand}" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+      <Panel>
       <Grid ColumnDefinitions="248,*" IsVisible="{Binding IsPluginsTab}">
 
         <Border Grid.Column="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0" Background="{StaticResource PlateBrush}">
@@ -530,7 +539,8 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
-    </Panel>
+      </Panel>
+    </DockPanel>
 
     <!-- Footer: one line of status; details on demand; the hub's own update when there is one -->
     <Border Grid.Row="3" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Background="{StaticResource PlateBrush}">

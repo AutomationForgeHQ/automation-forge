@@ -40,8 +40,8 @@ each one.
 
 - **A new account that has not confirmed its email is told so.** New accounts made with email and password now
   confirm their address before they can be used. The hub and `forge` say *Confirm your email first* with what to do,
-  where an older hub shows *403 (Forbidden)*. Once you have opened the link, press **Refresh** and you are in, with no
-  need to sign out. Accounts you already have, and Google and GitHub sign-ins, are not asked.
+  where an older hub shows *403 (Forbidden)*, and a bar at the top of the window says it with a button to the account
+  site. Once you have opened the link, press **I have confirmed** and you are in, with no need to sign out. Accounts you already have, and Google and GitHub sign-ins, are not asked.
 
 ### Changed
 - **The hub reads what your account holds from the account service**, in one request, where it read the database and
