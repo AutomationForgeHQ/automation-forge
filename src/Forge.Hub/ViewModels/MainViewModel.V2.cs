@@ -229,17 +229,12 @@ public partial class MainViewModel
     /// <summary>
     /// The paid plugins this account holds licensed: what the account service said (GET me `licensed`), and what the
     /// licence on this computer lists as current, so a purchase counts as soon as the licence refresh brings it (Check
-    /// now, the daily refresh), before what the account holds is read again. Null when the account service did not say.
+    /// now, the daily refresh), before what the account holds is read again. Offline, the licence on this computer still
+    /// counts beside what the account is known to hold (FreeTiers.LicensedNow, as Hub 0.4.5). Null when signed out, or
+    /// when the account service did not say and the licence lists nothing current.
     /// </summary>
-    private IReadOnlySet<string>? LicensedNow()
-    {
-        if (_licensed is null) return null;
-        var set = new HashSet<string>(_licensed, StringComparer.OrdinalIgnoreCase);
-        var snap = LicenceSnapshot;
-        foreach (var id in snap.Payload?.Products.Keys ?? Enumerable.Empty<string>())
-            if (snap.For(id).CountsAsLicensed) set.Add(id);
-        return set;
-    }
+    private IReadOnlySet<string>? LicensedNow() =>
+        IsSignedIn ? FreeTiers.LicensedNow(_licensed, LicenceSnapshot, _owned) : null;
 
     /// <summary>The build of a component this account may install on the chosen target: the newest, or its newest free-tier build.</summary>
     internal Core.Manifest.VersionInfo? BuildToInstall(Core.Manifest.PluginInfo plugin) =>

@@ -30,6 +30,42 @@ public static class FreeTiers
     public static bool IsLicensed(string id, PlanInputs inputs) =>
         inputs.Licensed is { } licensed ? licensed.Contains(id) : inputs.Owned.Contains(id);
 
+    /// <summary>
+    /// The paid plugins this account holds licensed: what the account service said (GET me `licensed`), and what the
+    /// licence on this computer lists as current, so a purchase counts as soon as the licence refresh brings it, before
+    /// what the account holds is read again. Null when the account service did not say and the licence lists nothing
+    /// current: then holding counts, the rule before free tiers.
+    ///
+    /// When the account service did not say (offline: what the account holds could not be read either) but the licence on
+    /// this computer lists a product as current (or in its offline grace), that product counts as licensed, beside whatever
+    /// the account is known to hold (<paramref name="owned"/>). Otherwise a bought copy read as Lite with "Buy Full" next to
+    /// "Offline, 5 days left" (Hub 0.4.5, 396cdc2).
+    /// </summary>
+    public static IReadOnlySet<string>? LicensedNow(IReadOnlySet<string>? fromAccount, Licence.LicenceSnapshot? licence, IReadOnlySet<string>? owned = null)
+    {
+        var fromLicence = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (licence is not null)
+            foreach (var id in licence.Payload?.Products.Keys ?? Enumerable.Empty<string>())
+                if (licence.For(id).CountsAsLicensed) fromLicence.Add(id);
+        if (fromAccount is null)
+        {
+            if (fromLicence.Count == 0) return null;
+            fromLicence.UnionWith(owned ?? Enumerable.Empty<string>());
+            return fromLicence;
+        }
+        var set = new HashSet<string>(fromAccount, StringComparer.OrdinalIgnoreCase);
+        set.UnionWith(fromLicence);
+        return set;
+    }
+
+    /// <summary>
+    /// Whether a paid plugin's licence line may show: not when every build for this engine is below the free tier's floor,
+    /// none is installed and the licence does not count, since nothing there "runs as Lite" (Restore licence stays). Hub
+    /// 0.4.5 PluginRowState.LicenceLine, 396cdc2.
+    /// </summary>
+    public static bool ShowsLicenceLine(PaidAccess access, bool installed, Licence.ProductLicence licence) =>
+        !(access == PaidAccess.NeedsLicence && !installed && !licence.CountsAsLicensed);
+
     /// <summary>"lite", "trial", or null: the offer's free tier.</summary>
     public static string? TierOf(string id, PlanInputs inputs) => inputs.Offers?.Plugin(id)?.FreeTier;
 

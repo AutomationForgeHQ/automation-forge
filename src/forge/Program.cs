@@ -657,7 +657,7 @@ async Task<int> InstallTrackAsync(ParseResult parse, string trackName, Cancellat
         Catalogue = catalogue, Manifest = manifest, Engine = engineVersion, Channel = channel,
         TargetKind = target?.Kind ?? "engine", Owned = owned, SignedIn = entitlements.IsSignedIn,
         // Free tiers (0.5.0-beta.7): what the account holds licensed, and each paid plugin's tier and builds.
-        Licensed = entitlements.IsSignedIn ? await entitlements.LicensedAsync(ct) : null,
+        Licensed = entitlements.IsSignedIn ? FreeTiers.LicensedNow(await entitlements.LicensedAsync(ct), LicenceFor().Snapshot(), owned) : null,
         Offers = await AccountCatalogue.GetAsync(http, offline, ct),
         AgentAccess = agents, ShowLabs = hubState.ShowLabs, Installed = installed, Pins = hubState.Pins,
         // A project: what its engine (or a copy of its own) has stays there, and the foundation its engine lacks goes in.
@@ -841,7 +841,7 @@ async Task<PlanInputs> AccessInputsAsync(Manifest manifest, string engineVersion
         Catalogue = CatalogueLoader.Load() ?? new Forge.Core.Catalogue.Catalogue(),
         Manifest = manifest, Engine = engineVersion, Channel = channel, TargetKind = kind,
         Owned = owned, SignedIn = entitlements.IsSignedIn,
-        Licensed = entitlements.IsSignedIn ? await entitlements.LicensedAsync(ct) : null,
+        Licensed = entitlements.IsSignedIn ? FreeTiers.LicensedNow(await entitlements.LicensedAsync(ct), LicenceFor().Snapshot(), owned) : null,
         Offers = await AccountCatalogue.GetAsync(http, offline, ct),
     };
 

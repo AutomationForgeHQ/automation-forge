@@ -135,10 +135,18 @@ public partial class MainViewModel
 
     /// <summary>The small line for a product: "Licensed · bought 20 Nov 2026", "Test licence", or "" for nothing.</summary>
     public string LicenceLineOf(Product product) =>
-        LicenceOf(product) is { } l
+        LicenceOf(product) is { } l && ShowsLicenceLine(product, l)
             ? LicenceWords.Line(l, LimitedTierLive(product),
                 LicenceKeyOf(product) is { } key && AccountCatalogue?.Plugin(key)?.FreeTier is { } tier ? tier == "trial" : product.Trial && product.Price != "free-tier")
             : "";
+
+    /// <summary>
+    /// No line when every build for this engine is below the free tier's floor, none is installed here and the licence
+    /// does not count: nothing "runs as Lite" (Hub 0.4.5). Restore licence stays.
+    /// </summary>
+    private bool ShowsLicenceLine(Product product, ProductLicence l) =>
+        LicenceKeyOf(product) is not { } key || _manifest?.Plugin(key) is not { } plugin || Inputs() is not { } inputs
+        || FreeTiers.ShowsLicenceLine(FreeTiers.AccessOf(plugin, inputs), InstalledOnTarget().ContainsKey(key), l);
 
     /// <summary>Restore licence belongs beside a paid product whenever someone is signed in.</summary>
     public bool CanRestoreLicenceFor(Product product) => IsSignedIn && LicenceKeyOf(product) is not null;
