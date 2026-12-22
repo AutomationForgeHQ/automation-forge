@@ -1,7 +1,7 @@
 # Kovati Hub v2: build notes
 
-Working notes for the `hub-v2` branch, built from `KOVATI_HUB_V2_UX_SPEC.md` (19 November 2026). Local only:
-nothing on this branch is released, pushed or published.
+Working notes for Kovati Hub v2, built from `KOVATI_HUB_V2_UX_SPEC.md` (19 November 2026). Betas 0.5.0-beta.1 to
+beta.7 are public, as GitHub pre-releases (`kovati-hub-v*`); 0.5.0-beta.8 is prepared here and not released yet.
 
 ## Slice 0: three technical tests (19 November 2026, 02:30)
 
@@ -110,13 +110,14 @@ version, runners with that Unreal installed, an add-an-asset dispatch for a vers
 `build_manifest.py`/`refresh_paid_manifest.py` already read the version from the asset name. Declared statuses
 ("planned", "preview") and `compatibleChangelist` are not in the manifest yet, so the Hub can only say "not built".
 
-## The signed licence (licensing plan step 2, 20 November 2026; not released yet)
+## The signed licence (licensing plan step 2, 20 November 2026; in the betas since 0.5.0-beta.4, in Hub 0.4.5)
 
 Built from `LICENSING_STRATEGY.md` (step 2) and `KOVATI_HUB_PLAN.md` 5.3, against the account API's `GET /licence`.
 Code: `src/Forge.Core/Licence/`; the window in `MainViewModel.Licence.cs`; the CLI `forge licence`.
 
 - **When.** At sign-in (always), at start and from the 15-minute watcher (only once the last good fetch is 20 hours old),
-  and always on Check now, Restore licence and `forge licence refresh`. A 429's `Retry-After` holds for every call
+  and always on Check now (Settings' too, from beta.8), the tray's Check for updates now (from beta.8), Restore licence,
+  a purchase seen on the account (from beta.8), and `forge licence refresh`. A 429's `Retry-After` holds for every call
   (the server allows 20 an hour per account). After a 429, 5xx or licence-off the automatic check waits an hour.
 - **Outcomes.** 200: verified, for this account, newer: stored. 401/403: the file is removed. 503 `licence-off` or a
   404 (route not there): "licences are off", nothing alarming. 429, 5xx, offline, a timeout: the file stays, nothing
@@ -128,7 +129,8 @@ Code: `src/Forge.Core/Licence/`; the window in `MainViewModel.Licence.cs`; the C
   is never written into the real `%LOCALAPPDATA%\AutomationForge` (only into a `FORGE_DATA_DIR`).
 - **Words.** `LicenceWords.Line`: "Licensed · bought 20 Nov 2026", "Test licence"; "Offline, 7 days left", "Running as
   Lite until you are online", "Not licensed: this runs as Lite" and "Sign in to get Full back" only for a product whose
-  catalogue entry has `freeTierLive: true` (none today). Settings → LICENCE: account, what it covers, last refreshed,
+  catalogue entry has `freeTierLive: true` or whose offer has a tier (SkinForge and TerrainForge, since beta.7), and the
+  last of them only for a copy installed here. Settings → LICENCE: account, what it covers, last refreshed,
   valid offline until, key, and Restore licence.
 - **Screens.** `Forge.Hub.Snapshots.exe <out dir> licence` (headless, throwaway key). A real window against a fake API:
   `dotnet run --project tools/licence-fake-server -- --port 8791 --data D:\UNREAL\ColonyDownloads\hub-lictest-data`
@@ -138,7 +140,7 @@ Code: `src/Forge.Core/Licence/`; the window in `MainViewModel.Licence.cs`; the C
 ### The licence file: a contract for paid plugins
 
 **Path.** `%LOCALAPPDATA%\AutomationForge\licence.json` (`forge licence path` prints it; under `FORGE_DATA_DIR` it is
-in that folder). Written by Kovati Hub and `forge`; plugins only read it. It is replaced through a temporary file and a
+in that folder). Written by Kovati Hub, by the Automation Forge Hub from 0.4.5 and by `forge`; plugins only read it. It is replaced through a temporary file and a
 move: read it whole and close it at once (a reader holding it open blocks the replace; the Hub retries for half a second
 and keeps the old file).
 
@@ -228,12 +230,62 @@ Release notes (the pre-release page, the form of betas 5 and 6):
 
     Beta: installs beside the Automation Forge Hub and does not touch it.
 
-## 0.5.0-beta.8: the Hub asks the account API, and says when an email is not confirmed (11 December 2026)
+## 0.5.0-beta.8: what Hub 0.4.5 has, and ready for accounts that must confirm their email (22 December 2026)
 
-The website's `fix/kovati-account-checkout` makes a new email-and-password account confirm its address before it can
-use the site, the Hub or a download. The account API refuses such an account with 403 `email-verification-required`,
-and the database rules refuse its direct reads. The rule is off until the document `accountPolicy/passwordVerification`
-exists; accounts made before its `cutoff`, and Google and GitHub sign-ins, are never asked.
+Two parts: the account API and the email words (11 December), and everything the stable Hub 0.4.5 got that beta.7 did
+not have (22 December). No tag `kovati-hub-v0.5.0-beta.8` exists yet.
+
+### The engine it opens on
+
+With a newer Unreal Engine installed than the tools are built for (5.9 beside 5.8, while every build is for 5.8), the
+window opened on the newer one and there was nothing to install.
+
+- **The window** (`EngineChoice.Default` and `OpeningEngine` in `Forge.Core/Catalogue/EngineChoice.cs`,
+  `MainViewModel.ChooseEngine`). The first list of tools moves the window to the newest installed engine that at least
+  one tool has a build for on the channel; when none has, the newest engine. Once per start: a build that comes out
+  later does not move a window somebody is using.
+- **What stays.** `--engine`, the target remembered from last time (`hub-state.json` `lastTarget`, an engine or a
+  project), and anything picked while the list was loading.
+- **What is remembered.** Only what a person picks, or installs a track into. The Hub's own choice is never saved, so
+  the day the tools are built for the newer engine the window opens there. Update, Remove and Install on one project's
+  page borrow the target for that run and no longer save it.
+- **A remembered project is chosen again at start.** Up to beta.7 it was in `hub-state.json`, but the window opened on
+  an engine.
+- **`forge`** (`EngineChoice.ForCommandLine`). `list`, `install`, `install --track`, `update`, `uninstall` and `migrate`
+  take the same engine when neither `--engine` nor `--project` is given, and say so when a newer one was passed over:
+  "There are no Kovati builds for UE 5.9 yet, so this uses UE 5.8.4. Name another engine with --engine." (stderr).
+  `uninstall` and `migrate` read the list of tools kept on this machine, never the network; without one, the newest
+  engine. A project keeps its own engine.
+- **What a tool says there.** "Everything on this machine": "built for Unreal Engine 5.8" and "not built for Unreal
+  Engine 5.9 yet", where it said "no release yet" and "not released". `forge list`: "UE 5.8 only". `forge install`:
+  "skipped: X has no stable release for UE 5.9; it is built for UE 5.8". It no longer offers a paid tool for sale when
+  all that is missing is a build (`FreeTiers.NeedsBuying`); such a run exits 0, where it was 5.
+
+### The licence and paid tools
+
+- **Offline, a bought tool stays Full** (`FreeTiers.LicensedNow`). When Kovati cannot be reached, what the licence on
+  this computer lists counts, in the window and in `forge`. It could show Lite, with Buy Full beside it.
+- **A purchase is seen at once** (`LoadOwnedAsync`, `FreeTiers.PaidHeld` and `Bought`). A paid tool on the account that
+  was not there at the last read fetches the licence, so the page and the plugin agree. Not on the first read, nor on
+  the first one after a failed read.
+- **Asked for, always fetched.** The tray's Check for updates now and Settings' Check now fetch the licence whatever its
+  age. The 15-minute check keeps the 20-hour rule.
+- **When the licence line shows** (`FreeTiers.ShowsLicenceLine`). Not for a tool that is not installed when every build
+  for the engine is older than its first Lite version, and "Sign in to get Full back" only for a copy installed here.
+- **Asked too often** says that (`LicenceWords.RefreshLine`), not "Could not reach Kovati".
+- **"Everything on this machine"**: a Lite copy is never offered an older build as an update, and a tool held only by a
+  preview claim whose builds here need a licence says "paid · needs a licence".
+- **`account-catalogue.json`** (prices and offers, shared with the Automation Forge Hub) is written whole. While another
+  program holds the file, the answer still counts for this run.
+- **Tests.** `EngineChoiceTests`, `Parity045FixTests`, `AccountCatalogueCacheTests`. `Parity045GapTests` keeps what
+  beta.7 did in two of these cases.
+
+### The account API, and an email that is not confirmed
+
+The website can make a new email-and-password account confirm its address before it can use the site, the Hub or a
+download. **That rule is not switched on yet**: it is off until the document `accountPolicy/passwordVerification`
+exists. Once it is, the account API refuses such an account with 403 `email-verification-required`, and the database
+rules refuse its direct reads; accounts made before its `cutoff`, and Google and GitHub sign-ins, are never asked.
 
 - **Ownership comes from `GET me`** (`Forge.Core/Entitlements/FirebaseEntitlements.cs`). Betas 1 to 7 and 0.4.4 read
   `users/{uid}` straight from the database. Now `OwnedAsync` asks the account API, and the same answer gives `licensed`,
@@ -263,19 +315,29 @@ exists; accounts made before its `cutoff`, and Google and GitHub sign-ins, are n
   case in `LicenceTests`: the refusal keeps the stored licence.
   `FirebaseEntitlements(http, account)` holds a session in memory only, so no test touches the sign-in on the computer.
 
-What an older Hub does (betas 1 to 7, and 0.4.4): for a new unconfirmed account its database read is refused, and it
-shows "Response status code does not indicate success: 403 (Forbidden)" where the account's tools would be; claims and
+What an older Hub does once the rule is on (betas 1 to 7, and 0.4.4): for a new unconfirmed account its database read is
+refused, and it shows "Response status code does not indicate success: 403 (Forbidden)" where the account's tools would be; claims and
 downloads show the API's sentence. Nothing installs, which is the rule; only the wording is poor. Every other account
 is untouched. Ship the website and its rules first, then this beta, then switch the rule on.
 
 Release notes (the pre-release page):
 
-    New accounts made with email and password now confirm their address before they can be used, and the Hub says so
-    in plain words instead of an error: a bar at the top of the window, with a button to the account site. Confirm in
-    the browser, press I have confirmed, and you are in, with no need to sign out. Accounts you already have, and Google and GitHub sign-ins, are not asked. The Hub also reads your account in
-    one request where it made two.
+    The Hub opens on an Unreal Engine it has tools for. With a newer engine installed than the tools are built for, it
+    opened on that one and there was nothing to install. The engine or project you pick yourself stays, and a project
+    you picked is chosen again the next time you open the Hub. The forge command line uses the same engine when you do
+    not name one, and a tool without a build for your engine says which one it is built for.
 
-    Beta: installs beside the Automation Forge Hub and does not touch it.
+    A tool you bought stays Full in the Hub when it cannot reach Kovati. It could show Lite, with Buy Full beside it,
+    until you were back online. After you buy a tool, the Hub fetches your licence as soon as it sees the purchase.
+    Check for updates now in the tray and Check now in Settings fetch it too.
+
+    The Hub is ready for accounts that have to confirm their email. If yours has to, a bar at the top of the window
+    says so, with a button to the account site, where an older beta shows 403 (Forbidden). Open the link we sent you,
+    press I have confirmed, and you are in, with no need to sign out. The Hub also reads your account in one request
+    where it made two.
+
+    Beta: installs beside the Automation Forge Hub, which keeps working. Both use the same sign-in, licence and list of
+    installed tools. To sign out or switch accounts, quit the other Hub first.
 
 ## Run it beside the installed Hub
 
@@ -314,7 +376,9 @@ the two could share is the beta's own, in `src/Forge.Core/HubIdentity.cs` (and i
 | Toasts (the toolkit keys them by program path) | its path, "Automation Forge" | its path, "Kovati Hub (beta)" |
 | Beta-only files in the shared data folder | | `kovati-hub-notified.json`, `kovati-hub-releases.*`, `kovati-hub-elevated.log`, `hub-state.json` |
 
-Shared on purpose: `%LOCALAPPDATA%\AutomationForge` (receipts, sign-in, settings, caches) and the engines.
+Shared on purpose: `%LOCALAPPDATA%\AutomationForge` (receipts, sign-in, licence, settings, caches) and the engines.
+Signing out removes the sign-in and the licence for both, but a Hub that is running keeps its session in memory and can
+write it back on Check now: quit the other one before signing out or switching accounts.
 `installed.json` is changed by reading it again under a lock file and writing it atomically; `settings.json` gets
 only the fields this Hub changed. A 0.4.x Hub reads the same release list and skips `kovati-hub-v*` tags (its
 `SemVer.TryParse` refuses them; `BetaSideBySideTests`).

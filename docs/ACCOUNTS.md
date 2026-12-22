@@ -18,10 +18,10 @@ Go to **https://app.kovati.dev** and pick one:
   nothing to type. The account takes the name and photo from there.
 - **Email and password** — type both, press *No account yet? Create one.*, then
   *Create the account*. Eight characters at least. *Forgot the password?* sends
-  a reset link. A new email-and-password account confirms its address before it
-  can be used: open the link we mail you, then press *I've confirmed* in the
-  browser. Accounts made before this rule keep working as they are, and Google
-  and GitHub sign-ins need no confirmation. If the Hub's sign-in timed out while
+  a reset link. A new email-and-password account may be asked to confirm its
+  address before it can be used: open the link we mail you, then press *I've
+  confirmed* in the browser. Accounts you already have, and Google and GitHub
+  sign-ins, are not asked. If the Hub's sign-in timed out while
   you were confirming, finish in the browser and start Sign in again in the Hub.
 
 Whichever you use first is your account; signing in later with the same email
