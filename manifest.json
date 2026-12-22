@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T14:28:43Z",
+  "generatedAt": "2026-12-22T14:31:34Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -1437,6 +1437,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/MeshForgeToolset",
       "versions": [
+        {
+          "version": "0.3.3",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetoolset-v0.3.3/MeshForgeToolset-0.3.3-UE5.8-Win64.zip",
+          "size": 205806,
+          "sha256": "05e9f4a5ab6336a60764e2dd4e55114ef8a459c60e0e59719ab77ccc9380c6c0",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetoolset-v0.3.3/MeshForgeToolset-0.3.3-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-22T14:30:53Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgetoolset-v0.3.3"
+        },
         {
           "version": "0.3.2",
           "engine": "5.8",
