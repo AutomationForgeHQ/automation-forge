@@ -194,6 +194,12 @@ public sealed partial class TrackPageViewModel : PageViewModel
         if (_plan is null) { Mode = PanelMode.Ready; return; }
         var items = _plan.ToChange.Where(i => onlyCapability is null || i.Capability == onlyCapability || i.Role == PlanRole.Always).ToList();
         if (onlyCapability is not null && items.All(i => i.Role == PlanRole.Always)) items.Clear();
+        if (onlyCapability is not null && items.Count > 0 && Hub.Inputs() is { } now)
+        {
+            // And what must change with them, which the plan may list under another capability (or under none).
+            var together = UpdateRun.For(items.Select(i => i.Id), now).Ids;
+            items = _plan.ToChange.Where(i => together.Contains(i.Id, StringComparer.OrdinalIgnoreCase)).ToList();
+        }
         if (items.Count == 0) { Mode = PanelMode.Ready; Recompute(); return; }
 
         var plan = _plan;
@@ -284,6 +290,7 @@ public sealed partial class TrackPageViewModel : PageViewModel
             PlanRole.Agent => $"Agent access for {product?.Name ?? id}",
             PlanRole.Engine => $"{(product is null || cat is null ? id : cat.ShortName(product))} engine",
             PlanRole.Dependency => cat?.ProductOfComponent(id)?.Name ?? id,
+            PlanRole.Dependant => cat?.ComponentName(id) ?? id,
             _ => product?.Name ?? id,
         };
     }
@@ -422,6 +429,11 @@ public sealed partial class TrackPageViewModel : PageViewModel
             ButtonText = "Nothing to install";
             ButtonEnabled = false;
         }
+        else if (plan.ComponentCount == 0 && plan.Drops.Any(d => d.Reason == PlanDrop.Held && d.Id.Length > 0))
+        {
+            ButtonText = "Nothing to install";
+            ButtonEnabled = false;
+        }
         else if (plan.ComponentCount == 0)
         {
             ButtonText = "Installed";
@@ -443,6 +455,8 @@ public sealed partial class TrackPageViewModel : PageViewModel
             if (Hub.TargetNeedsAdmin) Notes.Add("Windows will ask for permission once: this engine is in Program Files.");
             if (Notes.Count < 2 && Hub.EditorRunningOnTarget()) Notes.Add("Unreal Editor is open. The new tools appear after you restart it.");
         }
+
+        foreach (var d in plan.Drops.Where(d => d.Reason == PlanDrop.Held)) Notes.Add(d.Message);
 
         // What engines will download later, beside the size it would otherwise misstate.
         foreach (var cap in Track.Capabilities.Where(c => IsTicked(c.Id)))
@@ -481,6 +495,13 @@ public sealed partial class TrackPageViewModel : PageViewModel
                     cat.FoundationOf(i.Id) is { } a ? (string.Equals(a.Plugin, i.Id, StringComparison.OrdinalIgnoreCase) ? a.Line : $"Agent access for {a.Name}")
                     : i.NeededBy is { } by ? $"needed by {by}" : null,
                     muted: i.Action == PlanAction.Current));
+            ComponentGroups.Add(group);
+        }
+        var along = _plan.Items.Where(i => i.Role == PlanRole.Dependant).ToList();
+        if (along.Count > 0)
+        {
+            ComponentGroupModel group = new("UPDATED WITH THEM", false);
+            foreach (var i in along) group.Items.Add(ComponentLineModel.From(i, i.NeededBy is { } by ? $"works with {by}" : null, muted: false));
             ComponentGroups.Add(group);
         }
         var agents = _planWithAgents.Items.Where(i => i.Role == PlanRole.Agent).ToList();

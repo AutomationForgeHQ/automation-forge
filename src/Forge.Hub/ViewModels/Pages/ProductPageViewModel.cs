@@ -138,6 +138,7 @@ public sealed partial class ProductPageViewModel : PageViewModel
             : $"Installed as {State.TierWord}.";
         if (Hub.Inputs() is { } pageInputs ? ProductFacts.FreeTierPromised(Product, pageInputs) : ProductFacts.FreeTierPromised(Product, Hub.Manifest ?? new Manifest()))
             ButtonLine = "A free tier is planned. Today this is the full version.";
+        if (State.IsInstalled && State.HasUpdate && Hub.UpdatePreviewOf(Product) is { Length: > 0 } also) ButtonLine = also;
         LicenceLine = Hub.LicenceLineOf(Product);
         CanRestoreLicence = Hub.CanRestoreLicenceFor(Product);
         OnThisComputer = !State.IsInstalled ? "Not installed."

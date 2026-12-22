@@ -35,8 +35,9 @@ public sealed partial class ProjectCardModel : ObservableObject
         var manifest = hub.Manifest;
         var cat = hub.Catalogue;
         Writable = editor != EditorOnProject.Yes && !report.IsReadOnly && report.Error is null;
+        var inputs = report.Plugins.Any(p => p.ProjectCopy is { ManagedByHub: true }) ? hub.InputsFor(report) : null;
         foreach (var r in report.Plugins
-                     .Select(p => new ProjectToolRowModel(this, p, NameOf(cat, p.Id), Latest(manifest, report, p.Id, hub.Channel), Writable))
+                     .Select(p => new ProjectToolRowModel(this, p, cat?.ComponentName(p.Id) ?? p.Id, Latest(manifest, report, p.Id, hub.Channel), Writable, inputs))
                      .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
             Rows.Add(r);
         UpdateCount = Rows.Count(r => r.HasUpdate);
@@ -153,17 +154,6 @@ public sealed partial class ProjectCardModel : ObservableObject
         OnPropertyChanged(nameof(HasInstallBlockedLine));
     }
 
-    /// <summary>A component by the name a person knows: the tool, "{vendor} engine", "Agent access for …", the foundation's name.</summary>
-    private static string NameOf(Catalogue? cat, string id)
-    {
-        if (cat is null) return id;
-        if (cat.FoundationName(id) is { } f) return f;
-        if (cat.Always.FirstOrDefault(a => a.AgentPlugins.Contains(id, StringComparer.OrdinalIgnoreCase)) is { } fa) return $"Agent access for {fa.Name}";
-        if (cat.ProductOfComponent(id) is not { } p) return id;
-        if (p.AgentPlugins.Contains(id, StringComparer.OrdinalIgnoreCase)) return $"Agent access for {p.Name}";
-        return p.IsEngine ? $"{cat.ShortName(p)} engine" : p.Name;
-    }
-
     private static string? Latest(Core.Manifest.Manifest? m, ProjectReport r, string id, string channel) =>
         r.Engine.Version is { } v ? m?.Plugin(id)?.Latest(v, channel)?.Version : null;
 }
@@ -174,7 +164,7 @@ public sealed partial class ProjectToolRowModel : ObservableObject
     private readonly ProjectCardModel _card;
     private bool _ignore;
 
-    public ProjectToolRowModel(ProjectCardModel card, ProjectPluginState state, string name, string? latest, bool writable)
+    public ProjectToolRowModel(ProjectCardModel card, ProjectPluginState state, string name, string? latest, bool writable, PlanInputs? inputs)
     {
         _card = card;
         State = state;
@@ -191,6 +181,7 @@ public sealed partial class ProjectToolRowModel : ObservableObject
         var version = state.Loaded?.Version;
         HasUpdate = latest is not null && version is { Length: > 0 } && TrackPlanner.IsNewer(latest, version);
         CanUpdateHere = HasUpdate && state.ProjectCopy is { ManagedByHub: true } && writable && card.Report.Engine.IsInstalled;
+        AlsoLine = CanUpdateHere && inputs is not null ? UpdateRun.For([state.Id], inputs).Preview : "";
         UpdateElsewhereLine = HasUpdate && !CanUpdateHere
             ? state.ProjectCopy is null ? $"{latest} is out: update it for Unreal Engine {engine} in Library" : $"{latest} is out"
             : "";
@@ -208,6 +199,9 @@ public sealed partial class ProjectToolRowModel : ObservableObject
     public bool HasUpdate { get; }
     public bool CanUpdateHere { get; }
     public string UpdateLabel => $"Update to {Latest}";
+    /// <summary>What the update changes in this project besides this tool, or why it has to wait.</summary>
+    public string AlsoLine { get; }
+    public bool HasAlsoLine => AlsoLine.Length > 0;
     public string UpdateElsewhereLine { get; }
     public bool HasUpdateElsewhere => UpdateElsewhereLine.Length > 0;
     public bool CanRemove { get; }

@@ -48,6 +48,7 @@
                 <TextBlock Classes="small" Text="{Binding Subtitle}" VerticalAlignment="Center" />
               </StackPanel>
               <TextBlock Classes="small" Text="{Binding PartsLine}" IsVisible="{Binding HasParts}" TextTrimming="CharacterEllipsis" FontSize="12" />
+              <TextBlock Classes="small" Text="{Binding AlsoLine}" IsVisible="{Binding HasAlsoLine}" TextWrapping="Wrap" FontSize="12" />
             </StackPanel>
             <TextBlock Grid.Column="3" Classes="mono" Text="{Binding VersionLine}" VerticalAlignment="Center" Margin="16,0" />
             <Button Grid.Column="4" Classes="link smalltext" Content="{Binding NotesLabel}" Command="{Binding ToggleNotesCommand}" VerticalAlignment="Center" Margin="0,0,16,0" />
@@ -195,6 +196,7 @@
                               </Button.Flyout>
                             </Button>
                           </Grid>
+                          <TextBlock Classes="small" Text="{Binding AlsoLine}" IsVisible="{Binding HasAlsoLine}" TextWrapping="Wrap" Margin="{Binding IndentMargin}" />
                           <ItemsControl ItemsSource="{Binding Notes}" IsVisible="{Binding NotesOpen}" Margin="28,10,0,0">
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="man:ChangelogEntry">

@@ -88,12 +88,12 @@ public sealed partial class LibraryPageViewModel : PageViewModel
         {
             var rows = _list.Regular.Where(r => r.Track == t.Slug).ToList();
             if (rows.Count == 0) continue;
-            Groups.Add(new UpdateGroupModel(this, t.Name.ToUpperInvariant(), $"Update {t.Name}", rows.Select(r => new UpdateRowModel(this, r)).ToList()));
+            Groups.Add(new UpdateGroupModel(this, t.Name.ToUpperInvariant(), $"Update {t.Name}", rows.Select(r => new UpdateRowModel(this, r, inputs)).ToList()));
         }
         var other = _list.Regular.Where(r => r.Track is null).ToList();
-        if (other.Count > 0) Groups.Add(new UpdateGroupModel(this, "OTHER TOOLS", "Update other tools", other.Select(r => new UpdateRowModel(this, r)).ToList()));
-        foreach (var r in _list.Labs) LabsRows.Add(new UpdateRowModel(this, r));
-        foreach (var r in _list.Pinned) PinnedRows.Add(new UpdateRowModel(this, r));
+        if (other.Count > 0) Groups.Add(new UpdateGroupModel(this, "OTHER TOOLS", "Update other tools", other.Select(r => new UpdateRowModel(this, r, inputs)).ToList()));
+        foreach (var r in _list.Labs) LabsRows.Add(new UpdateRowModel(this, r, inputs));
+        foreach (var r in _list.Pinned) PinnedRows.Add(new UpdateRowModel(this, r, inputs));
 
         var count = _list.Count + (Hub.HasHubUpdate ? 1 : 0);
         SummaryLine = $"{Words.Count(count, "update")} for {Hub.TargetLabel}";
@@ -219,10 +219,11 @@ public sealed partial class UpdateRowModel : ObservableObject
 {
     private readonly LibraryPageViewModel _page;
 
-    public UpdateRowModel(LibraryPageViewModel page, ProductUpdate update)
+    public UpdateRowModel(LibraryPageViewModel page, ProductUpdate update, PlanInputs inputs)
     {
         _page = page;
         Update = update;
+        AlsoLine = update.IsPinned ? "" : UpdateRun.For(update.Parts.Select(p => p.Id), inputs).Preview;
         var cat = page.Hub.Catalogue!;
         var manifest = page.Hub.Manifest!;
         Picture = update.Product is { } p
@@ -244,6 +245,9 @@ public sealed partial class UpdateRowModel : ObservableObject
     public string VersionLine => $"{Update.Main.From} → {Update.Main.To}";
     public string PartsLine => Update.PartsLine;
     public bool HasParts => Update.HasManyParts;
+    /// <summary>"Also updates TRELLIS engine.": what changes with this row and is not one of its parts, or why it has to wait.</summary>
+    public string AlsoLine { get; }
+    public bool HasAlsoLine => AlsoLine.Length > 0;
     public string PinnedLine => $"Pinned at {Update.PinnedAt} · {Update.Main.To} is out";
     public bool LeavesLabs => Update.LeavesLabs;
     public ObservableCollection<NotesBlockModel> Notes { get; } = [];
@@ -278,8 +282,9 @@ public sealed partial class InstalledRowModel : ObservableObject
     private readonly LibraryPageViewModel _page;
 
     private InstalledRowModel(LibraryPageViewModel page, Product? product, string id, string name, string type, int indent,
-        string version, string? newer, bool pinned, ChipModel? stage, IReadOnlyList<Core.Manifest.ChangelogEntry> notes)
+        string version, string? newer, bool pinned, ChipModel? stage, IReadOnlyList<Core.Manifest.ChangelogEntry> notes, string alsoLine)
     {
+        AlsoLine = alsoLine;
         _page = page;
         Product = product;
         Id = id;
@@ -305,7 +310,9 @@ public sealed partial class InstalledRowModel : ObservableObject
         var newer = TrackPlanner.NewerVersion(id, inputs with { Pins = new Dictionary<string, string>() });
         var stage = product is null || indent > 0 ? null : ChipModel.Stage(page.Hub.Catalogue!, TrackPlanner.StageOf(product, inputs));
         var notes = newer is null ? [] : inputs.Manifest.Plugin(id)?.ChangesBetween(version, newer) ?? [];
-        return new InstalledRowModel(page, product, id, name, type, indent, version, newer, inputs.Pins.ContainsKey(id), stage, notes);
+        var pinned = inputs.Pins.ContainsKey(id);
+        var also = newer is null || pinned ? "" : UpdateRun.For([id], inputs).Preview;
+        return new InstalledRowModel(page, product, id, name, type, indent, version, newer, pinned, stage, notes, also);
     }
 
     public Product? Product { get; }
@@ -323,6 +330,9 @@ public sealed partial class InstalledRowModel : ObservableObject
     public IReadOnlyList<Core.Manifest.ChangelogEntry> Notes { get; }
     public bool HasNotes => Notes.Count > 0;
     public bool HasUpdate => Newer is not null && !Pinned;
+    /// <summary>Under the row: "Also updates MeshForge and Agent access for MeshForge.", or why the update has to wait.</summary>
+    public string AlsoLine { get; }
+    public bool HasAlsoLine => AlsoLine.Length > 0;
     public string StateLine => Pinned ? $"Pinned at {Version}" : Newer is null ? "Up to date" : $"Update to {Newer}";
     public bool CanPin => Product is not null && !Pinned && Indent == 0;
     public bool CanUnpin => Product is not null && Pinned && Indent == 0;

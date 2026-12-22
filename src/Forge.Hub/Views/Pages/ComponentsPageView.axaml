@@ -52,6 +52,7 @@
                           <Button Classes="primary small" Content="{Binding ActionLabel}" Command="{Binding ActCommand}" MinWidth="104" />
                         </StackPanel>
                       </Grid>
+                      <TextBlock Classes="small" Text="{Binding AlsoLine}" IsVisible="{Binding HasAlsoLine}" TextWrapping="Wrap" Margin="0,6,0,0" />
                       <!-- What's new, in place: every version between the installed one and the offered one, newest first. -->
                       <ItemsControl ItemsSource="{Binding Changes}" IsVisible="{Binding NotesOpen}" Margin="0,12,0,0">
                         <ItemsControl.ItemTemplate>

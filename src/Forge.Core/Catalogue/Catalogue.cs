@@ -59,6 +59,15 @@ public sealed class Catalogue
         Products.FirstOrDefault(p => p.Plugins.Contains(componentId, StringComparer.OrdinalIgnoreCase))
         ?? Products.FirstOrDefault(p => p.AgentPlugins.Contains(componentId, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>A component by the name a person knows: the tool, "{vendor} engine", "Agent access for ...", the foundation's name; else its id.</summary>
+    public string ComponentName(string id)
+    {
+        if (FoundationName(id) is { } f) return f;
+        if (ProductOfComponent(id) is not { } p) return id;
+        if (p.AgentPlugins.Contains(id, StringComparer.OrdinalIgnoreCase)) return $"Agent access for {p.Name}";
+        return p.IsEngine ? $"{ShortName(p)} engine" : p.Name;
+    }
+
     /// <summary>
     /// An engine's short name in a sentence ("Kimodo engine", "Kimodo: about 20 GB…"): its name without the
     /// name of the tool it extends, unless what is left is a generic word, then its whole name.

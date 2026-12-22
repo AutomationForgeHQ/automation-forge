@@ -158,7 +158,7 @@ public partial class MainViewModel
         var ids = product.Plugins
             .Concat(HubState.AgentsOn ? product.AgentPlugins : [])
             .Select(id => _manifest.Plugin(id)).OfType<Core.Manifest.PluginInfo>()
-            .SelectMany(_manifest.Closure).Select(p => p.Id).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            .Select(p => p.Id).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(); // RunAsync brings what they need
         return ids.Length == 0 ? Task.CompletedTask : RunAsync(ids);
     }
 

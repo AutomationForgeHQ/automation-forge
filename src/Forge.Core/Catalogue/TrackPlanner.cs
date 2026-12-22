@@ -18,8 +18,11 @@ public enum ProductStatus
 
 public enum PlanAction { Install, Update, Current }
 
-/// <summary>Why a component is in a plan: the product itself, one of its engines, its agent access, the editor plugin, or a dependency.</summary>
-public enum PlanRole { Product, Engine, Agent, Always, Dependency }
+/// <summary>
+/// Why a component is in a plan: the product itself, one of its engines, its agent access, the editor plugin, a
+/// dependency, or an installed component that needs something the plan updates and has an update waiting itself.
+/// </summary>
+public enum PlanRole { Product, Engine, Agent, Always, Dependency, Dependant }
 
 /// <summary>Everything the planner reads. One record so the window and the command line build it the same way.</summary>
 public sealed record PlanInputs
@@ -121,7 +124,14 @@ public sealed record PlanItem(
 }
 
 /// <summary>A component that was left out, with the sentence that says why (5.2, last row).</summary>
-public sealed record PlanDrop(string Id, string Reason, string Message);
+public sealed record PlanDrop(string Id, string Reason, string Message)
+{
+    /// <summary>
+    /// The reason of a component held back because what it needs cannot be brought up to date with it (<see cref="UpdateRun"/>):
+    /// a surprise to whoever ticked it, so the window says it.
+    /// </summary>
+    public const string Held = "held";
+}
 
 public sealed record TrackPlan
 {
@@ -404,6 +414,29 @@ public static class TrackPlanner
                 : PlanAction.Update;
             return new PlanItem(p.Id, action, build.Version, have, build.Size, o.role, o.cap, o.product, o.neededBy, tier);
         }).ToList();
+
+        // 9: what changes together (0.5.0-beta.9): nothing goes over an older dependency that cannot be updated here, and an
+        // installed component that needs something updated above, with an update waiting, is updated after it.
+        var run = UpdateRun.For(items.Where(i => i.Action != PlanAction.Current).Select(i => i.Id), inputs);
+        foreach (var h in run.Held)
+        {
+            if (items.FindIndex(i => string.Equals(i.Id, h.Id, StringComparison.OrdinalIgnoreCase)) is var at and >= 0)
+            {
+                if (inputs.Installed.TryGetValue(h.Id, out var have)) items[at] = items[at] with { Action = PlanAction.Current, Version = have, Size = 0 };
+                else items.RemoveAt(at);
+            }
+            drops.Add(new PlanDrop(h.Id, PlanDrop.Held, h.Message));
+        }
+        foreach (var s in run.Along)
+        {
+            if (items.Any(i => i.Action != PlanAction.Current && string.Equals(i.Id, s.Id, StringComparison.OrdinalIgnoreCase))) continue;
+            items.RemoveAll(i => string.Equals(i.Id, s.Id, StringComparison.OrdinalIgnoreCase));
+            var p = m.Plugin(s.Id)!;
+            var tier = FreeTiers.AccessOf(p, inputs) == PaidAccess.FreeTier ? FreeTiers.TierOf(p.Id, inputs) : null;
+            items.Add(new PlanItem(p.Id, s.From is null ? PlanAction.Install : PlanAction.Update, s.To ?? "", s.From, FreeTiers.BuildFor(p, inputs)?.Size ?? 0,
+                PlanRole.Dependant, null, null, s.Because is { } by ? cat.ComponentName(by) : null, tier));
+        }
+        foreach (var line in run.Stays) drops.Add(new PlanDrop("", PlanDrop.Held, line));
 
         return new TrackPlan { Track = track.Slug, Items = items, Drops = drops, Capabilities = passed };
     }

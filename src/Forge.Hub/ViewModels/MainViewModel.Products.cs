@@ -33,16 +33,31 @@ public partial class MainViewModel
         var defaults = TrackPlanner.DefaultSelection(track, inputs with { ShowLabs = true });
         var selection = new TrackSelection([cap.Id], defaults.Engines.Where(kv => kv.Key == cap.Id).ToDictionary(kv => kv.Key, kv => kv.Value));
         var plan = TrackPlanner.Plan(track, selection, inputs with { ShowLabs = true });
-        var ids = plan.Ids.ToArray();
-        return ids.Length == 0 ? Task.CompletedTask : RunAsync(ids);
+        // RunAsync works out again what goes with them, and says it.
+        var ids = plan.ToChange.Where(i => i.Role != PlanRole.Dependant).Select(i => i.Id).ToArray();
+        var left = plan.Drops.Where(d => d.Reason == PlanDrop.Held && d.Id.Length > 0).Select(d => d.Message).ToList();
+        if (ids.Length > 0) return RunAsync(ids, left: left);
+        foreach (var line in left) Say(line);
+        return Task.CompletedTask;
     }
 
     public Task UpdateProductAsync(Product product)
     {
-        if (Inputs() is not { } inputs) return Task.CompletedTask;
-        var row = UpdatePlanner.Build(inputs with { Pins = new Dictionary<string, string>() }).Rows.FirstOrDefault(r => r.Product?.Slug == product.Slug);
-        var ids = row?.Parts.Select(p => p.Id).ToArray() ?? [];
+        var ids = UpdatePartsOf(product);
         return ids.Length == 0 ? Task.CompletedTask : RunAsync(ids);
+    }
+
+    /// <summary>What a product page says before its Update is pressed: what else is updated, or why it has to wait. Empty for nothing.</summary>
+    public string UpdatePreviewOf(Product product) =>
+        Inputs() is { } inputs && UpdatePartsOf(product) is { Length: > 0 } ids
+            // From the tool alone when it changes itself: its engines and agent access are "also" to whoever reads the page.
+            ? UpdateRun.For(product.MainComponent is { } main && ids.Contains(main, StringComparer.OrdinalIgnoreCase) ? [main] : ids, inputs).Preview : "";
+
+    private string[] UpdatePartsOf(Product product)
+    {
+        if (Inputs() is not { } inputs) return [];
+        var row = UpdatePlanner.Build(inputs with { Pins = NoPins }).Rows.FirstOrDefault(r => r.Product?.Slug == product.Slug);
+        return row?.Parts.Select(p => p.Id).ToArray() ?? [];
     }
 
     /// <summary>

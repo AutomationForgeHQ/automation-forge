@@ -181,7 +181,7 @@ var enginesOpt = new Option<string[]>("--engines") { Description = "With --track
 var agentsOpt = new Option<bool>("--agents") { Description = "With --track: also install agent access. Default: the choice saved by Kovati Hub." };
 var noAgentsOpt = new Option<bool>("--no-agents") { Description = "With --track: no agent access, whatever Kovati Hub saved." };
 var dryRunOpt = new Option<bool>("--dry-run") { Description = "With --track: print the plan and install nothing." };
-var install = new Command("install", "Download, verify and install plugins, whole sets, or a track by capability, dependencies first.");
+var install = new Command("install", "Download, verify and install plugins, whole sets, or a track by capability, dependencies first. Installed plugins that need one of them and have an update waiting are updated too.");
 install.Arguments.Add(whatArg);
 install.Options.Add(engineOpt); install.Options.Add(projectOpt); install.Options.Add(channelOpt); install.Options.Add(offlineOpt); install.Options.Add(forceOpt);
 install.Options.Add(trackOpt); install.Options.Add(onlyOpt); install.Options.Add(enginesOpt); install.Options.Add(agentsOpt); install.Options.Add(noAgentsOpt); install.Options.Add(dryRunOpt);
@@ -246,6 +246,13 @@ install.SetAction(async (parse, ct) =>
         order.RemoveAll(p => unbought.Contains(p.Id, StringComparer.OrdinalIgnoreCase));
         if (order.Count == 0) return 5;
     }
+    // What must change together (0.5.0-beta.9): the installed plugins that need one of these and have an update waiting
+    // come along, and nothing is put over a dependency that cannot come (not on the account, older in the engine).
+    var runInputs = access with { Installed = installed, ProvidedElsewhere = elsewhere ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), Pins = HubState.Load().Pins };
+    var run = UpdateRun.For(order.Select(p => p.Id), runInputs, id => id);
+    SayRun(run, wanted.Select(p => p.Id));
+    order = run.Ids.Select(id => manifest.Plugin(id)!).ToList();
+    if (order.Count == 0) return unbought.Count > 0 ? 5 : HoldExitCode(run);
     foreach (var p in order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.FreeTier))
         Console.WriteLine($"  {p.Id}: not licensed, so it installs as {FreeTiers.Word(FreeTiers.TierOf(p.Id, access))}. Buy Full at {CloudConfig.PluginsUrl} and it becomes Full with no reinstall.");
 
@@ -258,10 +265,12 @@ install.SetAction(async (parse, ct) =>
     }
 
     var failures = 0;
+    var guard = new RunGuard(manifest);
     foreach (var p in order)
     {
+        if (HeldBack(guard, p.Id, installed.ContainsKey(p.Id))) { failures++; continue; }
         // The build this account may have: the newest, or a free tier's newest free-tier build.
-        var version = FreeTiers.BuildFor(p, access) ?? (installed.ContainsKey(p.Id) ? null : p.Latest(engineVersion, channel));
+        var version = FreeTiers.BuildFor(p, access) ?? (run.Along.Any(s => s.Id == p.Id) ? FreeTiers.BuildFor(p, runInputs) : null) ?? (installed.ContainsKey(p.Id) ? null : p.Latest(engineVersion, channel));
         if (version is null)
         {
             Console.WriteLine(p.Latest(engineVersion, channel) is null
@@ -275,15 +284,18 @@ install.SetAction(async (parse, ct) =>
             var progress = new Progress<double>(f => { var pct = (int)(f * 100); if (pct / 10 != lastPct / 10) { lastPct = pct; Console.Write($"\r  {p.Id} {pct,3}%"); } });
             var result = await installer.InstallAsync(new InstallRequest(p, version, target.target), parse.GetValue(forceOpt), progress, ct);
             Console.Write("\r");
-            if (result.Outcome == "already-current") Console.WriteLine($"  current: {p.Id} {version.Version}{(FreeTiers.AccessOf(p, access) == PaidAccess.FreeTier ? $" ({FreeTiers.Word(FreeTiers.TierOf(p.Id, access))})" : "")}");
+            if (result.Outcome != "already-current") guard.Changed(p.Id);
+            else Console.WriteLine($"  current: {p.Id} {version.Version}{(FreeTiers.AccessOf(p, access) == PaidAccess.FreeTier ? $" ({FreeTiers.Word(FreeTiers.TierOf(p.Id, access))})" : "")}");
         }
-        catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException)
         {
+            guard.Failed(p.Id, installed.ContainsKey(p.Id));
             Console.Write("\r"); Console.Error.WriteLine($"  failed: {p.Id} — {ex.Message}"); failures++;
         }
     }
+    if (guard.Warning() is { } warning) Console.Error.WriteLine($"  {warning}");
     AfterProjectChange(target.target);
-    return failures == 0 ? (unbought.Count == 0 ? 0 : 5) : 1;
+    return failures > 0 ? 1 : unbought.Count > 0 ? 5 : HoldExitCode(run);
 });
 root.Subcommands.Add(install);
 
@@ -329,22 +341,34 @@ update.SetAction(async (parse, ct) =>
     var channel = parse.GetValue(channelOpt)!;
     var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
     if (!GuardProject(target.target, parse.GetValue(yesOpt))) return 6;
-    var pending = new List<(PluginInfo p, VersionInfo v)>();
-    var pins = HubState.Load().Pins;
+    var pending = new List<PluginInfo>();
+    var pins = parse.GetValue(includePinnedOpt) ? [] : HubState.Load().Pins;
+    var installed = state.On(target.target).GroupBy(i => i.Plugin, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Version, StringComparer.OrdinalIgnoreCase);
     foreach (var i in state.On(target.target))
     {
         var p = manifest.Plugin(i.Plugin); if (p is null) continue;
-        var latest = p.Latest(i.Engine, channel);
+        var latest = p.Latest(target.version, channel);
         if (latest is null || latest.Version == i.Version) continue;
-        if (pins.TryGetValue(p.Id, out var at) && !parse.GetValue(includePinnedOpt))
+        if (pins.TryGetValue(p.Id, out var at))
         {
             Console.WriteLine($"  pinned: {p.Id} at {at}, {latest.Version} is out (forge update --include-pinned updates it)");
             continue;
         }
-        pending.Add((p, latest));
+        pending.Add(p);
     }
     if (pending.Count == 0) { Console.WriteLine($"Everything on {target.target.Label} is current."); return 0; }
     if (!entitlements.IsSignedIn) { Console.Error.WriteLine($"  {AnonymousEntitlements.SignInMessage}  (forge login)"); return 4; }
+    // Dependencies first, and nothing over a dependency that stays older (pinned, not for this account, from the engine).
+    var elsewhere = ProvidedTo(target.target, manifest) ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    var access = await AccessInputsAsync(manifest, target.version, channel, target.target.Kind, await OwnedOrEmptyAsync(ct), parse.GetValue(offlineOpt), ct)
+        with { Installed = installed, ProvidedElsewhere = elsewhere, Pins = pins };
+    var run = UpdateRun.For(pending.Select(p => p.Id), access, id => id);
+    SayRun(run, run.Steps.Where(s => s.Asked).Select(s => s.Id));
+    if (run.Steps.Count == 0)
+    {
+        if (run.Held.Count == 0) Console.WriteLine($"Everything on {target.target.Label} is current.");
+        return HoldExitCode(run, ownToo: true);
+    }
     if (!Installer.IsWritable(target.target.Root) && !parse.GetValue(noElevate) && !Elevation.IsElevated())
     {
         var code = Elevation.RelaunchElevated(args);
@@ -352,15 +376,26 @@ update.SetAction(async (parse, ct) =>
         return code.Value;
     }
     var failures = 0;
-    foreach (var (p, v) in pending)
+    var guard = new RunGuard(manifest);
+    foreach (var id in run.Ids)
     {
-        try { await installer.InstallAsync(new InstallRequest(p, v, target.target), force: false, null, ct); }
-        catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException)
+        var p = manifest.Plugin(id)!;
+        if (HeldBack(guard, id, installed.ContainsKey(id))) { failures++; continue; }
+        if (FreeTiers.BuildFor(p, access) is not { } v) continue;
+        try
         {
+            var r = await installer.InstallAsync(new InstallRequest(p, v, target.target), force: false, null, ct);
+            if (r.Outcome != "already-current") guard.Changed(id);
+        }
+        catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException)
+        {
+            guard.Failed(id, installed.ContainsKey(id));
             Console.Error.WriteLine($"  failed: {p.Id} — {ex.Message}"); failures++;
         }
     }
-    return failures == 0 ? 0 : 1;
+    if (guard.Warning() is { } warning) Console.Error.WriteLine($"  {warning}");
+    AfterProjectChange(target.target);
+    return failures > 0 ? 1 : HoldExitCode(run, ownToo: true);
 });
 root.Subcommands.Add(update);
 
@@ -626,6 +661,30 @@ catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundExcep
 
 // ── helpers ───────────────────────────────────────────────────────────────
 
+// What changes besides what was named, and what stays with the reason.
+static void SayRun(UpdateRun run, IEnumerable<string> named)
+{
+    var asked = named.ToHashSet(StringComparer.OrdinalIgnoreCase);
+    foreach (var s in run.Steps.Where(s => !asked.Contains(s.Id) && s.To is not null && s.From != s.To))
+        Console.WriteLine($"  also: {s.Id} {(s.From is null ? s.To : $"{s.From} -> {s.To}")}{(s.Because is { } by ? $" (goes with {by})" : "")}");
+    foreach (var h in run.Held) Console.Error.WriteLine($"  held back: {h.Id} — {h.Why}");
+    foreach (var line in run.Stays) Console.Error.WriteLine($"  {line}");
+}
+
+// 5 like anything that must be bought; 1 when it waits on the project's engine; 0 when a pin or a missing build explains it.
+// ownToo: also for a component held for its own sake (a paid copy whose newer build needs a licence); forge install skips those.
+static int HoldExitCode(UpdateRun run, bool ownToo = false) =>
+    run.Held.Any(h => h.Reason is HoldReason.NotOwned or HoldReason.NeedsLicence && (ownToo || h.Dependency != h.Id)) ? 5 : run.Held.Any(h => h.Reason == HoldReason.Elsewhere) ? 1 : 0;
+
+// Something it needs failed in this run: it is left as it was.
+static bool HeldBack(RunGuard guard, string id, bool wasInstalled)
+{
+    if (guard.HeldBy(id) is not { } failed) return false;
+    guard.Failed(id, wasInstalled);
+    Console.Error.WriteLine($"  held back: {id} — {RunGuard.WhyHeld(failed)}");
+    return true;
+}
+
 // `forge install --track animation [--only motion,gameplay] [--engines motion=motionforge-uthana]
 // [--agents | --no-agents] [--dry-run]`: the planner Kovati Hub's track page uses (spec 6.5), so the dry run
 // is the window's install panel in text, and the acceptance checks run against it.
@@ -709,13 +768,15 @@ async Task<int> InstallTrackAsync(ParseResult parse, string trackName, Cancellat
             PlanRole.Agent => $"agent access for {catalogue.Product(item.Product)?.Name}",
             PlanRole.Engine => $"engine for {track.Capability(item.Capability)?.Name}",
             PlanRole.Dependency => $"needed by {item.NeededBy}",
+            PlanRole.Dependant => $"works with {item.NeededBy}, so it is updated too",
             _ => track.Capability(item.Capability)?.Name ?? "",
         };
         var action = item.Action switch { PlanAction.Install => "install", PlanAction.Update => "update ", _ => "here   " };
         if (item.IsFreeTier) what = $"{what} · {FreeTiers.Word(item.FreeTier)} (not licensed; Full once bought, no reinstall)";
         Console.WriteLine($"  {action}  {item.Id,-26} {item.Version,-8} {Words.Size(item.Size),8}   {what}");
     }
-    foreach (var drop in plan.Drops) Console.WriteLine($"  left out  {drop.Id,-24} {drop.Message}");
+    foreach (var drop in plan.Drops.Where(d => d.Id.Length == 0)) Console.WriteLine($"  {drop.Message}");
+    foreach (var drop in plan.Drops.Where(d => d.Id.Length > 0)) Console.WriteLine($"  left out  {drop.Id,-24} {drop.Message}");
     Console.WriteLine($"{plan.Summary} · {Words.Size(plan.Size)} · Free" + (plan.AlreadyHere > 0 ? $" · {plan.AlreadyHere} already here" : ""));
 
     if (dryRun) return 0;
@@ -732,17 +793,25 @@ async Task<int> InstallTrackAsync(ParseResult parse, string trackName, Cancellat
     }
 
     var failures = 0;
+    var guard = new RunGuard(manifest);
     foreach (var item in plan.ToChange)
     {
         var p = manifest.Plugin(item.Id)!;
+        if (HeldBack(guard, p.Id, item.InstalledVersion is not null)) { failures++; continue; }
         // The build the plan chose: for a free tier, its newest free-tier build.
         var version = p.Versions.FirstOrDefault(v => v.Version == item.Version && v.Engine == engineVersion) ?? p.Latest(engineVersion, channel)!;
-        try { await installer.InstallAsync(new InstallRequest(p, version, target), parse.GetValue(forceOpt), null, ct); }
+        try
+        {
+            var r = await installer.InstallAsync(new InstallRequest(p, version, target), parse.GetValue(forceOpt), null, ct);
+            if (r.Outcome != "already-current") guard.Changed(p.Id);
+        }
         catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException)
         {
+            guard.Failed(p.Id, item.InstalledVersion is not null);
             Console.Error.WriteLine($"  failed: {p.Id} — {ex.Message}"); failures++;
         }
     }
+    if (guard.Warning() is { } warning) Console.Error.WriteLine($"  {warning}");
     hubState = HubState.Load();
     hubState.RecordTrack(track.Slug, target.Root, plan.Capabilities, selection.Engines);
     hubState.LastTarget = target.Root;

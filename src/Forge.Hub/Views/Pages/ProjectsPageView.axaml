@@ -207,6 +207,7 @@
                                   <TextBlock Classes="mono" Text="{Binding Id}" IsVisible="{Binding ShowId}" FontSize="11" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <TextBlock Classes="small" Text="{Binding WhereLine}" />
+                                <TextBlock Classes="small" Text="{Binding AlsoLine}" IsVisible="{Binding HasAlsoLine}" TextWrapping="Wrap" />
                               </StackPanel>
                               <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Version}" Foreground="{StaticResource MuteBrush}" VerticalAlignment="Center" Margin="16,0" MinWidth="56" />
                               <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">

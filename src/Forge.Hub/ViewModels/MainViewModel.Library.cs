@@ -39,7 +39,7 @@ public partial class MainViewModel
         Navigate(page);
     }
 
-    /// <summary>Update these components (dependencies are already installed), with one administrator prompt when the engine needs it.</summary>
+    /// <summary>Update these components with what must change with them, with one administrator prompt when the engine needs it.</summary>
     public Task UpdateComponentsAsync(string[] ids) => RunAsync(ids);
 
     public Task RemoveComponentAsync(string id) => RunAsync([id], uninstall: true);

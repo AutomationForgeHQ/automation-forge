@@ -31,6 +31,12 @@ public sealed record ProductUpdate(
 /// <summary>The Updates tab's rows, the counts and what "Update all" leaves alone (8.1 to 8.4).</summary>
 public sealed record UpdateList(IReadOnlyList<ProductUpdate> Rows)
 {
+    /// <summary>
+    /// What "Update all" really changes: its rows, and what must change with them (<see cref="UpdateRun"/>). A Labs tool that
+    /// needs an updated one goes along, since its old version was built for the old one; every other Labs tool is left.
+    /// </summary>
+    public UpdateRun Run { get; init; } = UpdateRun.Empty;
+
     public IEnumerable<ProductUpdate> Regular => Rows.Where(r => r.CountsInUpdateAll);
     public IEnumerable<ProductUpdate> Labs => Rows.Where(r => r.IsLabs && !r.IsPinned);
     public IEnumerable<ProductUpdate> Pinned => Rows.Where(r => r.IsPinned);
@@ -46,9 +52,9 @@ public sealed record UpdateList(IReadOnlyList<ProductUpdate> Rows)
     {
         get
         {
-            var labs = Labs.Count();
+            var labs = Labs.Count(r => !r.Parts.All(p => Run.Ids.Contains(p.Id, StringComparer.OrdinalIgnoreCase)));
             var pinned = Pinned.Count();
-            var line = $"Updates {Words.Count(Count, "tool")}.";
+            var line = $"Updates {Words.Count(Count, "tool")}.{(Run.Preview.Length > 0 ? " " + Run.Preview : "")}";
             if (labs == 0 && pinned == 0) return line;
             var left = new List<string>();
             if (labs > 0) left.Add(Words.Count(labs, "Labs update"));
@@ -125,7 +131,8 @@ public static class UpdatePlanner
             rows.Add(new ProductUpdate(null, null, id, "", [new UpdatePart(id, id, have, to, m.Plugin(id)?.Latest(inputs.Engine, inputs.Channel)?.Size ?? 0)],
                 IsLabs: Stages.Of(to) == Stage.Labs, IsPinned: pins.ContainsKey(id), PinnedAt: pins.GetValueOrDefault(id), LeavesLabs: false));
         }
-        return new UpdateList(rows);
+        var list = new UpdateList(rows);
+        return list with { Run = UpdateRun.For(list.UpdateAllIds, inputs with { Pins = pins }) };
     }
 
     /// <summary>"MotionForge", "Kimodo engine", "Agent access", "Kimodo agent access".</summary>

@@ -844,6 +844,7 @@ public partial class MainViewModel : ViewModelBase
                     IncludedWithName = includedWith,
                     Engine = engine,
                     BuiltFor = EngineChoice.BuiltFor(p, Channel),
+                    AlsoLine = inputs is not null && TrackPlanner.NewerVersion(p.Id, inputs with { Pins = NoPins }) is not null ? UpdateRun.For([p.Id], inputs).Preview : "",
                 });
             }
             group.Refresh();
@@ -896,7 +897,7 @@ public partial class MainViewModel : ViewModelBase
 
     internal Task InstallAsync(PluginRow row) =>
         _manifest is null || row.Latest is null ? Task.CompletedTask
-        : RunAsync(_manifest.Closure(row.Plugin).Select(p => p.Id).ToArray());
+        : RunAsync([row.Id]);
 
     internal Task InstallSetAsync(SetGroup set)
     {
@@ -911,12 +912,19 @@ public partial class MainViewModel : ViewModelBase
 
     internal Task UninstallAsync(PluginRow row) => RunAsync([row.Id], uninstall: true);
 
-    private async Task RunAsync(string[] ids, bool uninstall = false)
+    /// <summary>
+    /// Install, update or remove components on the chosen target. An install or an update brings what must change with it
+    /// (<see cref="UpdateRun"/>): what it needs, and the installed tools that need it. What is left as it is, is said last.
+    /// <paramref name="left"/>: what the caller's own plan left out already.
+    /// </summary>
+    private async Task RunAsync(string[] ids, bool uninstall = false, IEnumerable<string>? left = null)
     {
         if (_manifest is null || Target is null || SelectedEngine is null) return;
         var project = Target.Kind == "project" ? TargetProject : null;
+        var last = new List<string>(left ?? []);
         if (!uninstall)
         {
+            var askedFor = ids;
             if (project is not null)
             {
                 // A project keeps what it has from its engine or a copy of its own: Unreal refuses two plugins of one name.
@@ -927,6 +935,16 @@ public partial class MainViewModel : ViewModelBase
                 if (ids.Length == 0) { Say($"{project.Name} has these already, from its engine or a copy of its own."); return; }
             }
             else ids = _manifest.WithHubPlugin(ids, Target.Kind).ToArray();
+            var run = UpdateRun.For(ids, InputsWith(Catalogue ?? new Catalogue(), _manifest));
+            ids = run.Ids.ToArray();
+            last.AddRange(run.LeftLines);
+            // Everything asked for has to stay: the editor plugin alone is not worth an administrator prompt.
+            if (!ids.Any(id => !string.Equals(id, Core.Manifest.Manifest.HubPlugin, StringComparison.OrdinalIgnoreCase) || askedFor.Contains(id, StringComparer.OrdinalIgnoreCase)))
+            {
+                foreach (var line in last) Say(line);
+                return;
+            }
+            if (run.AlsoLine.Length > 0) Say(run.AlsoLine);
         }
         if (project is not null && !await MayWriteProjectAsync(project.Path, descriptorChange: false)) return;
         Busy = true;
@@ -936,23 +954,33 @@ public partial class MainViewModel : ViewModelBase
             if (Installer.IsWritable(Target.Root))
             {
                 var installer = new Installer(_http, _state, _entitlements, Say);
+                var guard = new RunGuard(_manifest);
+                var before = InstalledOnTarget();
                 foreach (var id in ids)
                 {
                     if (uninstall) { if (!installer.Uninstall(Target, id)) Say($"not installed: {id}"); continue; }
                     var p = _manifest.Plugin(id)!;
                     var v = BuildToInstall(p);
                     if (v is null) { Say($"{id} has no build for Unreal Engine {SelectedEngine.Version} yet."); continue; }
+                    if (guard.HeldBy(id) is { } failed)
+                    {
+                        guard.Failed(id, before.ContainsKey(id));
+                        Say($"held back: {id} — {RunGuard.WhyHeld(failed)}");
+                        continue;
+                    }
                     try
                     {
                         Status = $"Downloading {id} {v.Version}…";
                         var r = await installer.InstallAsync(new InstallRequest(p, v, Target), progress: new Progress<double>(f => Status = $"Downloading {id} {v.Version} — {(int)(f * 100)}%"));
-                        if (r.Outcome == "already-current") Say($"current: {id} {v.Version}");
+                        if (r.Outcome == "already-current") Say($"current: {id} {v.Version}"); else guard.Changed(id);
                     }
-                    catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or IOException)
+                    catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException)
                     {
+                        guard.Failed(id, before.ContainsKey(id));
                         Say($"failed: {id}: {ex.Message}");
                     }
                 }
+                if (guard.Warning() is { } warning) last.Add(warning);
             }
             else
             {
@@ -970,6 +998,7 @@ public partial class MainViewModel : ViewModelBase
             SayAfterProjectChange(project, installed: !uninstall);
             await ReinspectProjectsAsync();
         }
+        foreach (var line in last) Say(line);
     }
 
     /// <summary>A plugin the editor has loaded cannot be replaced; say so before trying, not after.</summary>
@@ -1008,9 +1037,9 @@ public partial class MainViewModel : ViewModelBase
             Status = verb == "migrate" ? "Moving plugins to the engine's Marketplace folder…"
                 : $"{(verb == "install" ? "Installing" : "Removing")} {string.Join(", ", ids)}…";
             await p.WaitForExitAsync();
-            if (File.Exists(Elevated.LogPath))
-                foreach (var line in await File.ReadAllLinesAsync(Elevated.LogPath)) Say(line);
             if (p.ExitCode != 0) Say($"{verb} finished with errors (code {p.ExitCode}).");
+            if (File.Exists(Elevated.LogPath)) // after it, so what went wrong is the last thing said
+                foreach (var line in await File.ReadAllLinesAsync(Elevated.LogPath)) Say(line);
         }
         catch (System.ComponentModel.Win32Exception)
         {
@@ -1137,6 +1166,10 @@ public sealed partial class PluginRow(PluginInfo plugin, VersionInfo? latest, In
 
     /// <summary>What an update brings, read in place (8.5): the What's new window is gone.</summary>
     [ObservableProperty] private bool _notesOpen;
+
+    /// <summary>What an update of this row changes besides it, or why it has to wait: "Also updates MeshForge."</summary>
+    public string AlsoLine { get; init; } = "";
+    public bool HasAlsoLine => AlsoLine.Length > 0 && HasUpdate;
 
     [RelayCommand] private void ShowChanges() => NotesOpen = !NotesOpen;
 

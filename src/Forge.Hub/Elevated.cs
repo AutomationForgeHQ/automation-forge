@@ -1,4 +1,5 @@
 using Forge.Core;
+using Forge.Core.Catalogue;
 using Forge.Core.Engines;
 using Forge.Core.Entitlements;
 using Forge.Core.Installs;
@@ -76,8 +77,12 @@ public static class Elevated
                 chosen[x[..at]] = x[(at + 1)..];
                 return x[..at];
             }).ToList();
+            // The window has worked out what goes together (UpdateRun) and in which order; a failure holds back what needs it.
+            var guard = new RunGuard(manifest);
             foreach (var id in manifest.WithHubPlugin(ids, target.Kind))
             {
+                var wasHere = state.Find(target, id) is not null;
+                if (guard.HeldBy(id) is { } failed) { guard.Failed(id, wasHere); Say($"held back: {id} — {RunGuard.WhyHeld(failed)}"); failures++; continue; }
                 var p = manifest.Plugin(id);
                 if (p is null) { Say($"unknown plugin: {id}"); failures++; continue; }
                 var v = chosen.TryGetValue(id, out var want)
@@ -88,13 +93,15 @@ public static class Elevated
                 try
                 {
                     var r = installer.InstallAsync(new InstallRequest(p, v, target)).GetAwaiter().GetResult();
-                    if (r.Outcome == "already-current") Say($"current: {id} {v.Version}");
+                    if (r.Outcome == "already-current") Say($"current: {id} {v.Version}"); else guard.Changed(id);
                 }
                 catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException)
                 {
+                    guard.Failed(id, wasHere);
                     Say($"failed: {id} — {ex.Message}"); failures++;
                 }
             }
+            if (guard.Warning() is { } warning) Say(warning);
             return Finish(failures == 0 ? 0 : 1);
         }
         catch (Exception ex)

@@ -199,10 +199,14 @@ public partial class MainViewModel
 
     /// <summary>Everything the planner reads, as the window knows it now. Null until the manifest and the catalogue are in.</summary>
     public PlanInputs? Inputs() =>
-        _manifest is null || Catalogue is null ? null : new PlanInputs
+        _manifest is null || Catalogue is null ? null : InputsWith(Catalogue, _manifest);
+
+    private static readonly IReadOnlyDictionary<string, string> NoPins = new Dictionary<string, string>();
+
+    private PlanInputs InputsWith(Catalogue catalogue, Core.Manifest.Manifest manifest) => new()
         {
-            Catalogue = Catalogue,
-            Manifest = _manifest,
+            Catalogue = catalogue,
+            Manifest = manifest,
             Engine = EngineVersion,
             Channel = Channel,
             TargetKind = Target?.Kind ?? "engine",
@@ -469,9 +473,17 @@ public partial class MainViewModel
             if (Installer.IsWritable(Target.Root))
             {
                 var installer = new Installer(_http, _state, _entitlements, Say);
+                var guard = new RunGuard(_manifest);
                 foreach (var item in items)
                 {
                     if (ct.IsCancellationRequested) break;
+                    if (guard.HeldBy(item.Id) is { } failed)
+                    {
+                        guard.Failed(item.Id, item.InstalledVersion is not null);
+                        Say($"held back: {item.Id} — {RunGuard.WhyHeld(failed)}");
+                        Post(new InstallEvent(item.Id, InstallEventKind.Failed, Message: InstallErrors.HeldBack(nameOf(item.Id), nameOf(failed), item.InstalledVersion is not null)));
+                        continue;
+                    }
                     var plugin = _manifest.Plugin(item.Id);
                     // The build the plan chose (a free tier's newest free-tier build), else the newest.
                     var version = plugin?.Versions.FirstOrDefault(v => v.Version == item.Version && v.Engine == SelectedEngine.Version
@@ -479,6 +491,7 @@ public partial class MainViewModel
                                   ?? (plugin is null ? null : BuildToInstall(plugin));
                     if (plugin is null || version is null)
                     {
+                        guard.Failed(item.Id, item.InstalledVersion is not null);
                         Post(new InstallEvent(item.Id, InstallEventKind.Failed, Message: InstallErrors.NoBuild(nameOf(item.Id), SelectedEngine.Version)));
                         continue;
                     }
@@ -486,16 +499,19 @@ public partial class MainViewModel
                     Status = $"Downloading {item.Id} {version.Version}";
                     try
                     {
-                        await installer.InstallAsync(new InstallRequest(plugin, version, Target),
+                        var r = await installer.InstallAsync(new InstallRequest(plugin, version, Target),
                             progress: new Progress<double>(f => Post(new InstallEvent(item.Id, InstallEventKind.Progress, f))));
+                        if (r.Outcome != "already-current") guard.Changed(item.Id);
                         Post(new InstallEvent(item.Id, InstallEventKind.Done));
                     }
                     catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or IOException or UnauthorizedAccessException or TaskCanceledException)
                     {
+                        guard.Failed(item.Id, item.InstalledVersion is not null);
                         Say($"failed: {item.Id}: {ex.Message}");
                         Post(new InstallEvent(item.Id, InstallEventKind.Failed, Message: InstallErrors.Describe(ex, nameOf(item.Id), Target.Root)));
                     }
                 }
+                if (guard.Warning() is { } warning) Say(warning);
             }
             else
             {
@@ -516,7 +532,7 @@ public partial class MainViewModel
         }
     }
 
-    private static readonly Regex LogLine = new(@"^(?<verb>start|installed|updated|current|failed|skipped|unknown plugin):\s*(?<id>[A-Za-z0-9]+)\s*(?:—\s*(?<msg>.*))?", RegexOptions.Compiled);
+    private static readonly Regex LogLine = new(@"^(?<verb>start|installed|updated|current|failed|skipped|held back|unknown plugin):\s*(?<id>[A-Za-z0-9]+)\s*(?:—\s*(?<msg>.*))?", RegexOptions.Compiled);
 
     /// <summary>One administrator prompt for the whole list; the panel ticks lines as the helper's log grows.</summary>
     private async Task RunElevatedFollowingAsync(string[] ids, Func<string, string> nameOf, Action<InstallEvent> post, CancellationToken ct)
@@ -555,6 +571,7 @@ public partial class MainViewModel
                     {
                         "start" => new InstallEvent(id, InstallEventKind.Started),
                         "failed" or "unknown plugin" => new InstallEvent(id, InstallEventKind.Failed, Message: InstallErrors.Describe(m.Groups["msg"].Value, nameOf(id), Target!.Root)),
+                        "held back" => new InstallEvent(id, InstallEventKind.Failed, Message: $"{nameOf(id)} was left as it is: {m.Groups["msg"].Value}"),
                         "skipped" => new InstallEvent(id, InstallEventKind.Failed, Message: InstallErrors.NoBuild(nameOf(id), SelectedEngine!.Version)),
                         _ => new InstallEvent(id, InstallEventKind.Done),
                     });
@@ -579,6 +596,9 @@ public partial class MainViewModel
 /// <summary>The errors of 5.2 as final text: the tool by its plain name, what did not change, one next step.</summary>
 public static class InstallErrors
 {
+    public static string HeldBack(string name, string dependency, bool wasInstalled) =>
+        $"{name} was not {(wasInstalled ? "updated" : "installed")}: {RunGuard.WhyHeld(dependency)}";
+
     public static string NoBuild(string name, string engine) => $"{name} has no build for Unreal Engine {engine} yet.";
 
     public static string Describe(Exception ex, string name, string folder) => ex switch
