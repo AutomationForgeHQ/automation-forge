@@ -64,8 +64,24 @@ public static class AuthState
         Licence.LicenceStore.WriteAtomically(FilePath, bytes);
     }
 
-    public static void Clear()
+    /// <summary>
+    /// Removes the stored sign-in; false when it is still there. Another program may have the file open, so it is tried for
+    /// half a second, as <see cref="Save"/> does.
+    /// </summary>
+    public static bool Clear()
     {
-        if (File.Exists(FilePath)) File.Delete(FilePath);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt >= 6) return false;
+                Thread.Sleep(100);
+            }
+        }
     }
 }

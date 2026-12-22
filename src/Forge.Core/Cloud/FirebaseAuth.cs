@@ -25,13 +25,25 @@ public sealed class FirebaseAuth(HttpClient http)
         using var resp = await http.PostAsync($"{CloudConfig.SecureTokenUrl}/token?key={CloudConfig.ApiKey}", content, ct);
         if (!resp.IsSuccessStatusCode)
             throw new EntitlementException("Your sign-in has expired or was revoked. Sign in again.");
-        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-        var token = doc.RootElement.GetProperty("id_token").GetString()!;
+        var (token, seconds) = ParseToken(await resp.Content.ReadAsStringAsync(ct));
         _idToken = token;
         _idTokenFor = refreshToken;
-        var seconds = int.TryParse(doc.RootElement.GetProperty("expires_in").GetString(), out var s) ? s : 3600;
         _expires = DateTimeOffset.UtcNow.AddSeconds(seconds);
         return token;
+    }
+
+    /// <summary>The token of an answer. A 200 without one (the sign-in page of a hotel network) is "unreadable", not a sign-in that ended.</summary>
+    private static (string Token, int Seconds) ParseToken(string text)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("id_token", out var id) && id.ValueKind == JsonValueKind.String && id.GetString() is { Length: > 0 } token)
+                return (token, doc.RootElement.TryGetProperty("expires_in", out var e) && int.TryParse(e.ToString(), out var s) ? s : 3600);
+        }
+        catch (JsonException) { }
+        throw new EntitlementException(FirebaseEntitlements.UnreadableMessage, FirebaseEntitlements.Unreadable);
     }
 
     public sealed record AccountInfo(string Uid, string Email, IReadOnlyList<string> Providers, string? DisplayName, string? PhotoUrl);

@@ -78,14 +78,45 @@ public partial class MainViewModel
     /// </summary>
     internal async Task<LicenceFetchOutcome> RefreshLicenceAsync(bool force, bool say = false)
     {
-        LicenceFetchOutcome outcome;
-        try { outcome = await Licence.RefreshAsync(force); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException) { outcome = LicenceFetchOutcome.Offline; }
+        var fetch = _licenceFetch = FetchLicenceAsync(force);
+        var outcome = await fetch;
         _licenceSnapshot = null;
         AnnounceLicence();
         Rebuild();
         if (say) Say(LicenceWords.RefreshLine(outcome));
         return outcome;
+    }
+
+    private async Task<LicenceFetchOutcome> FetchLicenceAsync(bool force)
+    {
+        try { return await Licence.RefreshAsync(force); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException) { return LicenceFetchOutcome.Offline; }
+    }
+
+    /// <summary>The licence fetch this window started last, so a purchase waits for one under way instead of asking twice.</summary>
+    private Task<LicenceFetchOutcome>? _licenceFetch;
+
+    /// <summary>
+    /// Fetch the licence for paid plugins it should list (<paramref name="ids"/>, of the account <paramref name="uid"/>). A
+    /// fetch already under way (the one at start or at sign-in) may bring them, or be told no: then it is not asked again.
+    /// </summary>
+    private async Task FetchLicenceForAsync(string uid, IReadOnlyList<string> ids)
+    {
+        LicenceFetchOutcome? outcome = null;
+        if (_licenceFetch is { IsCompleted: false } running)
+        {
+            outcome = await running;
+            if (_entitlements.Account?.Uid != uid) return;
+            _licenceSnapshot = null;
+            if (outcome is LicenceFetchOutcome.Updated or LicenceFetchOutcome.Unchanged
+                && ids.All(id => LicenceSnapshot.Payload?.Product(id) is not null)) return;
+            // No answer, or "not now": the same as asking again would give. Anything else (not due, the email was not confirmed yet): ask.
+            if (outcome is not (LicenceFetchOutcome.Offline or LicenceFetchOutcome.ServerError or LicenceFetchOutcome.RateLimited or LicenceFetchOutcome.Off)) outcome = null;
+        }
+        outcome ??= await RefreshLicenceAsync(force: true);
+        // Not answered: the next read asks again. Answered: once is enough, also when the licence still leaves it out.
+        if (outcome is LicenceFetchOutcome.Offline or LicenceFetchOutcome.ServerError or LicenceFetchOutcome.RateLimited)
+            foreach (var id in ids) _licenceAskedFor.Remove($"{uid}/{id}");
     }
 
     /// <summary>"Restore licence": just the refresh, always asked.</summary>

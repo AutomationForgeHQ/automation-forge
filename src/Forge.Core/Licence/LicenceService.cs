@@ -114,6 +114,7 @@ public sealed class LicenceService
     {
         string token;
         try { token = await _idToken(account, ct); }
+        catch (EntitlementException ex) when (ex.Code == FirebaseEntitlements.Unreadable) { return LicenceFetchOutcome.Offline; } // something in between answered
         catch (EntitlementException) { return LicenceFetchOutcome.NotSignedIn; } // the sign-in no longer renews: keep the file, it runs out by itself
         catch (HttpRequestException) { return LicenceFetchOutcome.Offline; }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return LicenceFetchOutcome.Offline; }

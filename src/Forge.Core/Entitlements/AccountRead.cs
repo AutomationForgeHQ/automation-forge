@@ -24,7 +24,7 @@ public static class AccountReads
     public static AccountRead Of(Exception ex) => ex switch
     {
         EntitlementException { Code: FirebaseEntitlements.EmailVerificationRequired } => AccountRead.EmailNotConfirmed,
-        EntitlementException { Code: "unreachable" or "unreadable" } => AccountRead.Unreachable,
+        EntitlementException { Code: "unreachable" or FirebaseEntitlements.Unreadable } => AccountRead.Unreachable,
         EntitlementException e when int.TryParse(e.Code, out var status) && status is 408 or 429 or >= 500 => AccountRead.Unreachable,
         EntitlementException => AccountRead.Refused,
         _ => AccountRead.Unreachable,

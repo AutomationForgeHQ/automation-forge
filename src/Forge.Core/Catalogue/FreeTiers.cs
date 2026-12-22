@@ -88,7 +88,7 @@ public static class FreeTiers
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // Without the list of tools yet, what is paid is not known: then everything held counts.
         foreach (var id in owned) if (manifest is null || manifest.Plugin(id) is { IsPaid: true }) set.Add(id);
-        foreach (var id in licensed ?? Enumerable.Empty<string>()) set.Add(id + ":licensed");
+        foreach (var id in licensed ?? Enumerable.Empty<string>()) set.Add(id + LicensedMark);
         return set;
     }
 
@@ -96,14 +96,23 @@ public static class FreeTiers
     /// A paid plugin is held now that was not at the last read for the same account (<see cref="PaidHeld"/>): a purchase or
     /// a gift, so the licence is worth fetching at once. False without a read before.
     /// </summary>
-    public static bool Bought(IReadOnlySet<string>? before, IReadOnlySet<string> now) => before is not null && now.Any(id => !before.Contains(id));
+    public static bool Bought(IReadOnlySet<string>? before, IReadOnlySet<string> now) => NewlyHeld(before, now).Count > 0;
+
+    /// <summary>The paid plugins behind <see cref="Bought"/>, by id. Empty without a read before.</summary>
+    public static IReadOnlyList<string> NewlyHeld(IReadOnlySet<string>? before, IReadOnlySet<string> now) =>
+        before is null ? [] : now.Where(id => !before.Contains(id))
+            .Select(id => id.EndsWith(LicensedMark, StringComparison.Ordinal) ? id[..^LicensedMark.Length] : id)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private const string LicensedMark = ":licensed";
 
     /// <summary>
     /// What the account holds licensed and the licence on this computer does not list: bought while Kovati Hub was closed,
-    /// so there was no read before to compare with. Empty without a licence for this account (the normal check fetches one).
+    /// so there was no read before to compare with. Without a licence for this account that is all of it: the normal check
+    /// waits an hour after a refusal (an email not confirmed yet), and by now the account may be let in.
     /// </summary>
     public static IReadOnlyList<string> MissingFromLicence(IReadOnlySet<string>? licensed, Licence.LicencePayload? licence) =>
-        licensed is null || licence is null ? [] : licensed.Where(id => licence.Product(id) is null).ToList();
+        licensed is null ? [] : licensed.Where(id => licence?.Product(id) is null).ToList();
 
     /// <summary>"lite", "trial", or null: the offer's free tier.</summary>
     public static string? TierOf(string id, PlanInputs inputs) => inputs.Offers?.Plugin(id)?.FreeTier;

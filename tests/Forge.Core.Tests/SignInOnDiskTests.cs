@@ -134,6 +134,20 @@ public sealed class SignInOnDiskTests : IDisposable
         Assert.Equal(AccountRead.Unreachable, AccountReads.Of(ex));
     }
 
+    [Theory]
+    [InlineData("<html>sign in to the hotel network</html>")]
+    [InlineData("{ \"hello\": 1 }")]
+    [InlineData("[]")]
+    [InlineData("")]
+    public async Task A_token_answer_that_is_not_one_is_not_a_sign_in_that_ended(string answer)
+    {
+        AuthState.Save(A);
+        var http = new HttpClient(new StubHandler(_ => StubHandler.Json(answer)));
+        var ex = await Assert.ThrowsAsync<EntitlementException>(() => new FirebaseEntitlements(http, A).OwnedAsync());
+        Assert.Equal(AccountRead.Unreachable, AccountReads.Of(ex));
+        Assert.Equal(LicenceFetchOutcome.Offline, await LicenceService.ForStoredAccount(http).RefreshAsync(force: true));
+    }
+
     // ── the file two Hubs share ──────────────────────────────────────────
 
     [Fact]
@@ -183,6 +197,35 @@ public sealed class SignInOnDiskTests : IDisposable
 
         AuthState.Clear(); // signed out: now it goes
         Assert.Equal(LicenceFetchOutcome.NotSignedIn, await service.RefreshAsync(force: false));
+        Assert.False(File.Exists(store.FilePath));
+    }
+
+    [Fact]
+    public async Task Signing_out_waits_for_a_program_that_reads_the_sign_in()
+    {
+        AuthState.Save(A);
+        var e = Fake(A, _ => { });
+        var reader = new FileStream(AccountFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Run(async () => { await Task.Delay(150); reader.Dispose(); });
+        Assert.True(e.SignOut());
+        await release;
+        Assert.False(e.IsSignedIn);
+        Assert.False(AuthState.Exists);
+    }
+
+    [Fact]
+    public void A_sign_out_that_cannot_be_kept_changes_nothing_and_does_not_throw()
+    {
+        AuthState.Save(A);
+        var store = new LicenceStore(_dir.FullName, _key.Ring(), false);
+        Assert.Equal(LicenceSave.Stored, store.Offer(_key.Envelope(LicencePayload.SubjectFor(A.Uid), DateTimeOffset.UtcNow), A.Uid, out _));
+        var e = Fake(A, _ => { });
+        using (new FileStream(AccountFile, FileMode.Open, FileAccess.Read, FileShare.Read)) Assert.False(e.SignOut());
+        Assert.True(e.IsSignedIn); // the button is still there to press again
+        Assert.True(File.Exists(store.FilePath));
+
+        Assert.True(e.SignOut());
+        Assert.False(AuthState.Exists);
         Assert.False(File.Exists(store.FilePath));
     }
 

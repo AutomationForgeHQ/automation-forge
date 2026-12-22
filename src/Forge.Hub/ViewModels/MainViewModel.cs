@@ -435,15 +435,16 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>
     /// What the account holds, then the rows again so each one knows its standing. A paid tool that was not there at the
     /// last read (a purchase, a gift), or that the licence on this computer does not list (bought while the Hub was
-    /// closed), fetches the licence too, so it becomes Full at once. Nothing is touched when the account signed out, or
-    /// another one signed in, while it was asked.
+    /// closed, or none is here yet), fetches the licence too, so it becomes Full at once. Nothing is touched when the account
+    /// signed out, or another one signed in, while it was asked. <paramref name="quiet"/>: nobody asked (the window came back
+    /// from the tray), so an account service that cannot be reached leaves everything as it was.
     /// </summary>
-    private async Task<AccountRead> LoadOwnedAsync()
+    private async Task<AccountRead> LoadOwnedAsync(bool quiet = false)
     {
-        if (_entitlements.Account?.Uid is not { } uid) return AccountRead.NotSignedIn;
-        var bought = false;
+        if (_entitlements.Account?.Uid is not { } uid) { Rebuild(); return AccountRead.NotSignedIn; }
+        _ownedAskedAt = Environment.TickCount64;
         var read = AccountRead.Read;
-        IReadOnlyList<string> missing = [];
+        IReadOnlyList<string> fetch = [];
         try
         {
             var before = uid == _heldFor ? FreeTiers.PaidHeld(_manifest, _owned, _licensed) : null;
@@ -451,12 +452,13 @@ public partial class MainViewModel : ViewModelBase
             var owned = await _entitlements.OwnedAsync();
             // The paid plugins held by a licensed route (GET me `licensed`); null from an API without the field.
             var licensed = await _entitlements.LicensedAsync();
-            if (_entitlements.Account?.Uid != uid) return AccountRead.NotSignedIn;
+            if (_entitlements.Account?.Uid != uid) { Rebuild(); return AccountRead.NotSignedIn; }
             _owned = owned;
             _licensed = licensed;
             _heldFor = uid;
-            bought = FreeTiers.Bought(before, FreeTiers.PaidHeld(_manifest, _owned, _licensed));
-            missing = FreeTiers.MissingFromLicence(_licensed, LicenceSnapshot.Payload).Where(id => _licenceAskedFor.Add($"{uid}/{id}")).ToList();
+            fetch = FreeTiers.MissingFromLicence(_licensed, LicenceSnapshot.Payload).Where(id => _licenceAskedFor.Add($"{uid}/{id}"))
+                .Concat(FreeTiers.NewlyHeld(before, FreeTiers.PaidHeld(_manifest, _owned, _licensed)))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             Owned.Clear();
             foreach (var id in owned.OrderBy(x => x)) Owned.Add(id);
             OwnedLine = owned.Count == 0
@@ -465,8 +467,9 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex) when (ex is EntitlementException or HttpRequestException or TaskCanceledException)
         {
-            if (_entitlements.Account?.Uid != uid) return AccountRead.NotSignedIn;
+            if (_entitlements.Account?.Uid != uid) { Rebuild(); return AccountRead.NotSignedIn; }
             read = AccountReads.Of(ex);
+            if (quiet && read == AccountRead.Unreachable) return read;
             _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             _licensed = null;
             _heldFor = null; // the next good read is not a purchase
@@ -475,14 +478,19 @@ public partial class MainViewModel : ViewModelBase
         }
         NeedsEmailConfirm = AccountReads.NeedsEmailConfirm(NeedsEmailConfirm, read);
         Rebuild();
-        if (bought || missing.Count > 0)
-        {
-            var outcome = await RefreshLicenceAsync(force: true); // rebuilds again once the licence is in
-            // Not answered: the next read asks again. Answered: once is enough, also when the licence still leaves it out.
-            if (outcome is LicenceFetchOutcome.Offline or LicenceFetchOutcome.ServerError or LicenceFetchOutcome.RateLimited)
-                foreach (var id in missing) _licenceAskedFor.Remove($"{uid}/{id}");
-        }
+        if (fetch.Count > 0) await FetchLicenceForAsync(uid, fetch); // rebuilds again once the licence is in
         return read;
+    }
+
+    private long _ownedAskedAt;
+
+    /// <summary>
+    /// The window came back from the tray, where closing it had put it: something may have been bought on the web since.
+    /// Asked at most once a minute.
+    /// </summary>
+    public void Reopened()
+    {
+        if (_entitlements.IsSignedIn && Environment.TickCount64 - _ownedAskedAt >= 60_000) _ = LoadOwnedAsync(quiet: true);
     }
 
     /// <summary>"uid/plugin" the licence was fetched for because it did not list it: asked once per run, not on every read.</summary>
@@ -513,8 +521,9 @@ public partial class MainViewModel : ViewModelBase
     {
         if (!_entitlements.IsSignedIn) return;
         var who = _entitlements.AccountLabel;
-        _entitlements.SignOut();
-        ShowAccount = false;
+        var done = _entitlements.SignOut();
+        ShowAccount = false; // either way: the status line is behind the panel
+        if (!done) { Say(FirebaseEntitlements.SignOutBlockedMessage); return; }
         Say($"Signed out {who}.");
         AccountChanged();
     }

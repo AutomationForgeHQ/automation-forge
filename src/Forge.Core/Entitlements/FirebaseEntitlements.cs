@@ -52,16 +52,23 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
         new Licence.LicenceStore().DiscardIfNotFor(account.Uid);
     }
 
-    /// <summary>Signs out on this computer: the stored sign-in and the licence go together.</summary>
-    public void SignOut()
+    /// <summary>
+    /// Signs out on this computer: the stored sign-in and the licence go together. False, with nothing changed, when another
+    /// program holds the stored sign-in open: a sign-out that the next start would undo is not one.
+    /// </summary>
+    public bool SignOut()
     {
+        if (!AuthState.Clear()) return false;
         _account = null;
         _owned = null;
         _licensed = null; _licensedRead = false;
         _auth.Forget();
-        AuthState.Clear();
         new Licence.LicenceStore().Delete();
+        return true;
     }
+
+    /// <summary>What the Hub and the CLI say when <see cref="SignOut"/> could not.</summary>
+    public const string SignOutBlockedMessage = "Could not sign out: another program is using the sign-in file. Try again in a moment.";
 
     /// <summary>An ID token for the signed-in account (an hour's, renewed on demand). Throws when signed out or revoked.</summary>
     public Task<string> IdTokenAsync(CancellationToken ct = default) =>
@@ -126,7 +133,7 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
             foreach (var id in ParseOwned(text)) owned.Add(id);
             licensed = ParseLicensed(text);
         }
-        catch (JsonException) { throw new EntitlementException(UnreadableMessage, "unreadable"); }
+        catch (JsonException) { throw new EntitlementException(UnreadableMessage, Unreadable); }
         if (!IsCurrent(account)) return owned;
         // The same answer carries `licensed`, so the two never disagree and the account is asked once.
         _licensed = licensed;
@@ -255,11 +262,13 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
             }
             if (typeof(T) == typeof(string)) return (T)(object)text;
             try { return JsonSerializer.Deserialize<T>(text, Json) ?? throw new EntitlementException("The account service answered with nothing.", "empty"); }
-            catch (JsonException) { throw new EntitlementException(UnreadableMessage, "unreadable"); }
+            catch (JsonException) { throw new EntitlementException(UnreadableMessage, Unreadable); }
         }
     }
 
-    private const string UnreadableMessage = "The account service answered with something this version cannot read.";
+    /// <summary>The code of an answer that is not what the service sends: it says nothing about the account.</summary>
+    internal const string Unreadable = "unreadable";
+    internal const string UnreadableMessage = "The account service answered with something this version cannot read.";
 
     /// <summary>The account API's code for a new email-and-password account whose address is not confirmed yet.</summary>
     public const string EmailVerificationRequired = "email-verification-required";
