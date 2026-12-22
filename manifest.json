@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T14:25:23Z",
+  "generatedAt": "2026-12-22T14:28:43Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -1080,6 +1080,18 @@
       ],
       "source": null,
       "versions": [
+        {
+          "version": "0.6.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgecloud-v0.6.0/MeshForgeCloud-0.6.0-UE5.8-Win64.zip",
+          "size": 752412,
+          "sha256": "cb5e6fa03755e15f894b4485396b8b07d34ad5bc32b2076c5cfb2b13e7632091",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgecloud-v0.6.0/MeshForgeCloud-0.6.0-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-22T14:28:20Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgecloud-v0.6.0"
+        },
         {
           "version": "0.5.0",
           "engine": "5.8",
