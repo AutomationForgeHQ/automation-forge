@@ -358,26 +358,31 @@ lakes and rivers.
   masks. A site check says, before you commit, whether the place can become a
   level and what would be filled in. Each source's licence and credit line is
   recorded with the terrain.
+- Or draw it: a ridge and a river on a map become ordinary graph nodes.
 - Run the heaviest simulation on the GPU, with a CPU path for every step that
   has a GPU one.
 - Keep every build as a take — heightmap, paint weights, data maps, biome and
   PCG masks, lake and river geometry — and import the one you want as a new
   World Partition level, with engine water bodies and Nanite. The largest
   maps import headless, one region at a time.
+- After a new build, bring only its paint masks into a level you imported
+  earlier.
 
 **Status:** preview. Paid, with a free Lite tier in the same download. Without a
 licence it runs as **Lite**: builds, imports and exports up to 1009 x 1009
 samples over 2 km x 2 km, with every node on the CPU. With one it runs as
 **Full**, with no limits and GPU compute. The free preview ended with 0.2.0. The
-first landscape material is flat colour per paint layer and
-water uses the engine's default look; a build stops if the editor closes.
+landscape material a level arrives with is flat colour per paint layer. Lakes
+and rivers get one of five water looks, chosen at import; waterfalls have no
+white water. A build stops if the editor closes.
 The core has no public source; the agent toolset is open, for the same
 reason every toolset is.
 
 `TerrainForgeMaterial` makes a real landscape material from your own surfaces:
 give each paint layer a material or textures, read the report, apply, and revert
 if you want the old one back. It is free, experimental, works on any landscape
-and needs no TerrainForge licence or plugin.
+and needs no TerrainForge licence or plugin. It supports up to 12 paint layers,
+and also does wind drifts for snow and sand, and material presets.
 
 **Members:** `TerrainForge` (paid core with a free Lite tier, with the GPU module
 and real-world data built in), `TerrainForgeMaterial` (free landscape
