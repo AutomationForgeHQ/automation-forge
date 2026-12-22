@@ -681,6 +681,20 @@ public sealed class LicenceTests : IDisposable
         Assert.Equal(["SkinForge"], FreeTiers.MissingFromLicence(new HashSet<string> { "TerrainForge", "SkinForge" }, licence!.Payload));
         Assert.Empty(FreeTiers.MissingFromLicence(new HashSet<string> { "TerrainForge" }, licence.Payload));
         Assert.Empty(FreeTiers.MissingFromLicence(null, licence.Payload)); // the account service did not say
-        Assert.Empty(FreeTiers.MissingFromLicence(new HashSet<string> { "SkinForge" }, null)); // no licence yet: the normal check fetches it
+        // No licence here: all of it. The normal check may be waiting out the hour after a refusal.
+        Assert.Equal(["SkinForge"], FreeTiers.MissingFromLicence(new HashSet<string> { "SkinForge" }, null));
+        Assert.Empty(FreeTiers.MissingFromLicence(new HashSet<string>(), null)); // nothing licensed: nothing to fetch
+        Assert.Empty(FreeTiers.MissingFromLicence(null, null));
+    }
+
+    [Fact]
+    public async Task A_forced_fetch_is_made_within_the_hour_after_the_email_was_not_confirmed()
+    {
+        var confirmed = false;
+        var rig = Service(_ => confirmed ? StubHandler.Json(_key.Envelope(S, T0, Bought)) : Status(HttpStatusCode.Forbidden, "{\"code\":\"email-verification-required\"}"));
+        Assert.Equal(LicenceFetchOutcome.EmailNotConfirmed, await rig.Service.RefreshAsync(false));
+        confirmed = true;
+        Assert.Equal(LicenceFetchOutcome.NotDue, await rig.Service.RefreshAsync(false)); // why the window asks for it by itself
+        Assert.Equal(LicenceFetchOutcome.Updated, await rig.Service.RefreshAsync(true));
     }
 }

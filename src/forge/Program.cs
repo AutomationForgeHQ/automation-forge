@@ -337,7 +337,8 @@ logout.SetAction(_ =>
 {
     if (!entitlements.IsSignedIn) { Console.WriteLine("  not signed in"); return 0; }
     var who = entitlements.AccountLabel;
-    entitlements.SignOut(); // the licence goes with it
+    // The licence goes with it.
+    if (!entitlements.SignOut()) { Console.Error.WriteLine($"  {FirebaseEntitlements.SignOutBlockedMessage}"); return 1; }
     Console.WriteLine($"  signed out {who}");
     return 0;
 });
@@ -391,13 +392,15 @@ licenceCmd.SetAction(async (parse, ct) =>
 var licenceRefresh = new Command("refresh",
     "Fetch the licence for the signed-in account now and store it if it is newer. Exit codes: 0 a current licence is on disk "
     + "(fetched now, or the same one again); 4 not signed in, or the account was refused (the licence was removed); "
-    + "5 not refreshed now (offline, rate limited, server trouble, the file was held open): the file is as it was; "
+    + "5 not refreshed now (offline, rate limited, server trouble, a file was held open): the file is as it was; "
     + "7 the answer did not verify or was for another account: nothing stored; 8 licences are not switched on at Kovati yet.");
 licenceRefresh.Options.Add(licenceJsonOpt);
 licenceRefresh.SetAction(async (parse, ct) =>
 {
     var outcome = await LicenceFor().RefreshAsync(force: true, ct);
-    var code = outcome switch
+    // The sign-in is here and its file was busy: not "signed out", and the licence was left alone.
+    var unread = outcome == LicenceFetchOutcome.NotSignedIn && !entitlements.IsSignedIn && AuthState.Exists;
+    var code = unread ? 5 : outcome switch
     {
         LicenceFetchOutcome.Updated or LicenceFetchOutcome.Unchanged => 0,
         LicenceFetchOutcome.NotSignedIn or LicenceFetchOutcome.Refused => 4,
@@ -405,7 +408,7 @@ licenceRefresh.SetAction(async (parse, ct) =>
         LicenceFetchOutcome.Off => 8,
         _ => 5,
     };
-    var line = outcome switch
+    var line = unread ? "the sign-in on this computer could not be read; try again, or sign in again (forge login). Nothing changed" : outcome switch
     {
         LicenceFetchOutcome.Updated => $"licence refreshed: {Paths.LicenceFile}",
         LicenceFetchOutcome.Unchanged => $"licence is current: {Paths.LicenceFile}",
@@ -477,7 +480,7 @@ catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundExcep
 
 // ── helpers ───────────────────────────────────────────────────────────────
 // The licence service over this process's sign-in.
-LicenceService LicenceFor() => new(http, () => entitlements.Account, (_, ct) => entitlements.IdTokenAsync(ct));
+LicenceService LicenceFor() => new(http, () => entitlements.Account, (_, ct) => entitlements.IdTokenAsync(ct), signInStored: () => AuthState.Exists);
 
 // Every paid tool the cached manifest knows, and every id the licence lists, each with its standing.
 static List<(string Id, ProductLicence Licence)> LicenceProducts(LicenceSnapshot snap, Manifest? manifest)

@@ -15,13 +15,17 @@ each one.
 ## 0.4.6 — 2026-12-22
 
 ### Fixed
-- **Signing out while the hub is still loading your account no longer closes it**, or leaves the old account's plugins on
-  screen.
+- **Signing out while the hub is still loading your account signs you out completely.** The old account's plugins could
+  come back on screen, and its licence could stay on the computer.
+- **Sign out no longer closes the hub when another program is using the sign-in file.** It tries for a moment, and if the
+  file is still in use it says so and you stay signed in.
 - **I have confirmed says what happened.** Offline, it could say *Email confirmed* when the hub had not reached Kovati. It
-  now says so and asks you to try again.
+  now says so and asks you to try again. Once your email is confirmed, it also fetches the licence for the tools you
+  bought, so they run as Full without **Refresh**.
 - **Your licence stays when the Kovati Hub beta runs beside this hub.** If one was saving your sign-in while the other read
   it, the licence could be removed, and TerrainForge or SkinForge ran as Lite until the next refresh.
-- **A plugin you bought while the hub was closed becomes Full when you open it**, without pressing **Refresh**.
+- **A plugin you bought while the hub was closed or in the tray becomes Full when you open the hub**, without pressing
+  **Refresh**. If the window was already open, press **Refresh**.
 
 ## 0.4.5 — 2026-12-22
 

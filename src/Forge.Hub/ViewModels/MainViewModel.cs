@@ -397,11 +397,13 @@ public partial class MainViewModel : ViewModelBase
     /// What the account holds, then the rows again so each one knows its standing. <paramref name="licenceAfter"/>: fetch
     /// the licence afterwards (Refresh). A paid plugin that appeared on the account since the last read (a purchase)
     /// fetches it too, so the tool unlocks as Full at once. Nothing is touched when the account signed out, or another one
-    /// signed in, while it was asked.
+    /// signed in, while it was asked. <paramref name="quiet"/>: nobody asked (the window came back from the tray), so an
+    /// account service that cannot be reached leaves everything as it was.
     /// </summary>
-    private async Task<AccountRead> LoadOwnedAsync(bool licenceAfter = false)
+    private async Task<AccountRead> LoadOwnedAsync(bool licenceAfter = false, bool quiet = false)
     {
         if (_entitlements.Account?.Uid is not { } uid) { Rebuild(); return AccountRead.NotSignedIn; }
+        _ownedAskedAt = Environment.TickCount64;
         var read = AccountRead.Read;
         IReadOnlyList<string> fetch = [];
         try
@@ -421,6 +423,7 @@ public partial class MainViewModel : ViewModelBase
         {
             if (_entitlements.Account?.Uid != uid) { Rebuild(); return AccountRead.NotSignedIn; }
             read = AccountReads.Of(ex);
+            if (quiet && read == AccountRead.Unreachable) return read;
             _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             _licensed = null;
             _heldFor = null; // the next good read is not a purchase
@@ -429,14 +432,21 @@ public partial class MainViewModel : ViewModelBase
         }
         NeedsEmailConfirm = AccountReads.NeedsEmailConfirm(NeedsEmailConfirm, read);
         Rebuild();
-        if (licenceAfter || fetch.Count > 0)
-        {
-            var outcome = await RefreshLicenceAsync(force: true); // rebuilds the rows again once the licence is in
-            // Not answered: the next read asks again. Answered: once is enough, also when the licence still leaves it out.
-            if (outcome is LicenceFetchOutcome.Offline or LicenceFetchOutcome.ServerError or LicenceFetchOutcome.RateLimited)
-                foreach (var id in fetch) _licenceAskedFor.Remove($"{uid}/{id}");
-        }
+        // Either one rebuilds the rows again once the licence is in.
+        if (fetch.Count > 0 && !licenceAfter) await FetchLicenceForAsync(uid, fetch);
+        else if (licenceAfter) await RefreshLicenceAsync(force: true);
         return read;
+    }
+
+    private long _ownedAskedAt;
+
+    /// <summary>
+    /// The window came back from the tray, where closing it had put it: something may have been bought on the web since.
+    /// Asked at most once a minute.
+    /// </summary>
+    public void Reopened()
+    {
+        if (_entitlements.IsSignedIn && Environment.TickCount64 - _ownedAskedAt >= 60_000) _ = LoadOwnedAsync(quiet: true);
     }
 
     [RelayCommand]
@@ -464,8 +474,9 @@ public partial class MainViewModel : ViewModelBase
     {
         if (!_entitlements.IsSignedIn) return;
         var who = _entitlements.AccountLabel;
-        _entitlements.SignOut();
-        ShowAccount = false;
+        var done = _entitlements.SignOut();
+        ShowAccount = false; // either way: the status line is behind the panel
+        if (!done) { Say(FirebaseEntitlements.SignOutBlockedMessage); return; }
         Say($"Signed out {who}.");
         AccountChanged();
     }
