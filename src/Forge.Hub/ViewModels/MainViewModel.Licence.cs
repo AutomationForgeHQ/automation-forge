@@ -156,6 +156,8 @@ public partial class MainViewModel
         return new PluginRowState
         {
             Offered = offered,
+            Engine = access.Engine,
+            BuiltFor = EngineChoice.BuiltFor(p, access.Channel),
             InstalledVersion = installed?.Version,
             SignedIn = _entitlements.IsSignedIn,
             IsPaid = p.IsPaid,

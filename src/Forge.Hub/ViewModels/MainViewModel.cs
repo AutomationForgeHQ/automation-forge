@@ -235,8 +235,11 @@ public partial class MainViewModel : ViewModelBase
         _extraPluginRoot = _settings.ExtraPluginRoot;
         foreach (var e in EngineLocator.Find()) Engines.Add(e);
         var preferred = App.PreferredEngine is { } spec ? EngineLocator.Resolve(spec) : null;
+        _choosingEngine = true;
         SelectedEngine = Engines.FirstOrDefault(e => preferred is not null && string.Equals(e.Path.TrimEnd('\\', '/'), preferred.Path.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
                          ?? Engines.FirstOrDefault();
+        _choosingEngine = false;
+        _engineChosen = preferred is not null;
         RefreshMachineSurface();
         _ = LoadAsync(asked: false);
         if (_settings.CheckForUpdates) _ = CheckHubUpdateAsync(quiet: true);
@@ -277,7 +280,29 @@ public partial class MainViewModel : ViewModelBase
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or InvalidDataException) { }
     }
 
-    partial void OnSelectedEngineChanged(EngineInstall? value) => Rebuild();
+    /// <summary>Set while the hub, not a person, changes the engine; and once a person or --engine has chosen one.</summary>
+    private bool _choosingEngine, _engineChosen;
+
+    partial void OnSelectedEngineChanged(EngineInstall? value)
+    {
+        if (!_choosingEngine) _engineChosen = true;
+        Rebuild();
+    }
+
+    /// <summary>
+    /// The first catalogue says which engines there are builds for: open on the newest of those, once. An engine a
+    /// person picked while the catalogue was loading, or passed on the command line, stays.
+    /// </summary>
+    private void ChooseEngine()
+    {
+        if (_engineChosen || _manifest is null) return;
+        _engineChosen = true;
+        if (EngineChoice.Default(Engines, _manifest, Channel) is not { } best || best == SelectedEngine) return;
+        _choosingEngine = true;
+        try { SelectedEngine = best; }
+        finally { _choosingEngine = false; }
+    }
+
     partial void OnUpdatesCountChanged(int value) { OnPropertyChanged(nameof(HasUpdates)); OnPropertyChanged(nameof(UpdatesLabel)); }
 
     partial void OnIsNightlyChanged(bool value)
@@ -313,6 +338,7 @@ public partial class MainViewModel : ViewModelBase
             var (manifest, manifestCached) = await _manifestClient.GetAsync();
             var found = await _releases.MergeIntoAsync(manifest);
             _manifest = manifest;
+            ChooseEngine();
             SourceStamp = $"{found.Releases} releases · checked {found.CheckedAt.ToLocalTime():HH:mm}{(found.FromCache || manifestCached ? " · offline copy" : "")}";
             _state.Reload();
             // Ownership too, not just the catalogue. Buying happens in a browser,
@@ -928,8 +954,10 @@ public sealed partial class SetGroup(string id, string name, MainViewModel owner
         UpdateCount = Plugins.Count(p => p.HasUpdate);
         CanInstallSet = Plugins.Any(p => p.CanAct);
         var released = Plugins.Count(p => p.Latest is not null);
+        var elsewhere = Plugins.SelectMany(p => p.State.BuiltFor).Distinct().ToList();
         Summary = $"{Plugins.Count} plugins · {InstalledCount} installed"
-                  + (released < Plugins.Count ? $" · {released} released" : "")
+                  + (released == 0 && elsewhere.Count > 0 ? $" · for UE {string.Join(", ", elsewhere)}"
+                     : released < Plugins.Count ? $" · {released} released" : "")
                   + (UpdateCount > 0 ? $" · {UpdateCount} to update" : "");
         OnPropertyChanged(nameof(HasUpdates));
     }
@@ -965,7 +993,7 @@ public sealed partial class PluginRow(PluginInfo plugin, PluginRowState state, I
     private string LatestLabel => Latest is null ? "" : Latest.Channel == Settings.Nightly ? $"{Latest.Version} · nightly" : Latest.Version;
 
     public string VersionLine =>
-        Latest is null ? "no release yet"
+        Latest is null ? State.NoBuildLine
         : Installed is null ? $"{LatestLabel} available"
         : HasUpdate ? $"{Installed.Version} installed → {LatestLabel}"
         : $"{Installed.Version} installed";

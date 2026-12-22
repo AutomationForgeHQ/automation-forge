@@ -29,7 +29,15 @@ public sealed record PluginRowState
     /// <summary>The licence's standing for this plugin, when it is paid.</summary>
     public ProductLicence? Licence { get; init; }
 
+    /// <summary>The selected engine's version, and the engines this plugin has a build for on the channel.</summary>
+    public string Engine { get; init; } = "";
+    public IReadOnlyList<string> BuiltFor { get; init; } = [];
+
     public bool Released => Offered is not null;
+    /// <summary>Published, but not for the selected engine.</summary>
+    public bool OtherEngineOnly => !Released && BuiltFor.Count > 0;
+    /// <summary>What stands in for a version when this engine has no build.</summary>
+    public string NoBuildLine => OtherEngineOnly ? $"available for UE {string.Join(", ", BuiltFor)}" : "no release yet";
     public bool Installed => InstalledVersion is not null;
     public bool IsFreeTier => Access == PaidAccess.FreeTier;
     public bool TierLive => Tier is not null;
@@ -47,7 +55,8 @@ public sealed record PluginRowState
         && (!IsFreeTier || !SemVer.TryParse(InstalledVersion, out var have) || !SemVer.TryParse(Offered.Version, out var offer) || offer > have);
 
     public string Status =>
-        !Released ? "not released"
+        OtherEngineOnly ? $"not yet for UE {Engine}"
+        : !Released ? "not released"
         : !SignedIn ? "sign in to install"
         : Access == PaidAccess.NeedsLicence ? "paid · needs a licence"
         : NeedsPurchase ? "paid · not on your account"

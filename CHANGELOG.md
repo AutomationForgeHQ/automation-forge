@@ -12,7 +12,7 @@ The file started with 0.4.3. The notes for 0.4.1 and 0.4.2 are copied from their
 to 0.4.0 were released without notes, so their sections were written afterwards from the commits that went into
 each one.
 
-## 0.4.5 — 2026-12-21
+## 0.4.5 — 2026-12-22
 
 ### Added
 - **Paid plugins unlock through a licence the hub keeps up to date.** SkinForge and TerrainForge are one build with
@@ -37,7 +37,9 @@ each one.
 - **A plugin row fits the smallest window.** When its buttons do not fit beside the name (Remove, What's new and Update,
   or Buy Full and Install Lite), they move to a line of their own instead of pushing the name out of the row and the
   last button past the window's edge.
-
+- **The hub opens on an Unreal Engine it has plugins for.** With a newer engine installed than the plugins are built
+  for, the hub opened on that engine and every plugin read *not released*. It now opens on the newest engine that has
+  builds, and on any other engine a plugin says which one it is available for. The engine you pick yourself stays.
 - **A new account that has not confirmed its email is told so.** New accounts made with email and password now
   confirm their address before they can be used. The hub and `forge` say *Confirm your email first* with what to do,
   where an older hub shows *403 (Forbidden)*, and a bar at the top of the window says it with a button to the account

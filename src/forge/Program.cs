@@ -68,7 +68,8 @@ list.SetAction(async (parse, ct) =>
             var latest = p.Latest(engineVersion, channel);
             var installed = state.Find(target.target, p.Id);
             var status = installed is null ? "" : installed.Version == latest?.Version ? "installed" : $"installed {installed.Version}, update available";
-            var avail = latest is null ? "no release yet" : latest.Version;
+            var built = EngineChoice.BuiltFor(p, channel);
+            var avail = latest is not null ? latest.Version : built.Count > 0 ? $"UE {string.Join(", ", built)} only" : "no release yet";
             var standing = owned.Contains(p.Id) ? "yours" : p.IsPaid ? "paid" : "free";
             Console.WriteLine($"  {p.Id,-28} {p.Role,-9} {standing,-6} {avail,-16} {status}");
         }
