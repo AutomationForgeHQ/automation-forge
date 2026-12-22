@@ -234,6 +234,12 @@ onto a character instead of leaving it as a separate prop.
 - **Finish it by hand without leaving the chain.** *Edit in Blender* opens
   the mesh, static or skinned, in Blender with a MeshForge tab, and the
   chain waits until you press *Send back to Unreal*.
+- **Take a mesh apart.** *Split into Parts* cuts a mesh into its parts with
+  Meshy, Tripo or Lux3D. It shows the cost first, and uploads and spends
+  nothing until you approve. *Part Pivots*, free and on your own machine, then
+  imports each part as its own static mesh with a pivot you can use, so a lid
+  opens on its back edge. Agents can do both: `MeshForgeToolset` lists the
+  splitters you can use and sets the pivot of a part by name.
 - **Free Unreal-side refinishing, already shipped.** Collision, hull count,
   lightmap resolution, Nanite and real-world size/pivot all change in about
   a second with no regeneration — the generation loop and the refinishing
@@ -301,8 +307,8 @@ with its pockets and buttons where they were generated; a skeletal CC5
 shirt (13,610 triangles, 62 influenced bones) validated triangle-for-
 triangle in UE 5.8 after skinning.
 
-**Status:** `MeshForge` and `MeshForgeCloud` (Tripo + Meshy) graduated to
-**beta** — well tested and established, not experimental. `MeshForgeTrellis`
+**Status:** `MeshForge` and `MeshForgeCloud` (Tripo, Meshy and Lux3D) graduated
+to **beta** — well tested and established, not experimental. `MeshForgeTrellis`
 shipped on 2026-09-08, its first release, and stays **experimental**.
 `MeshForgeGarment` is **working and experimental**, sold as a paid plugin
 rather than free — see [DISTRIBUTION.md](DISTRIBUTION.md) for why it's

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T19:33:41Z",
+  "generatedAt": "2026-12-22T14:31:34Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -914,6 +914,18 @@
       "source": "https://github.com/AutomationForgeHQ/MeshForge",
       "versions": [
         {
+          "version": "0.3.5",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforge-v0.3.5/MeshForge-0.3.5-UE5.8-Win64.zip",
+          "size": 1815482,
+          "sha256": "b99cc0add5ab38f664d2371c47f4c9f9735052427854ddf63e8a57f303a09fef",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforge-v0.3.5/MeshForge-0.3.5-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-22T14:24:36Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforge-v0.3.5"
+        },
+        {
           "version": "0.3.4",
           "engine": "5.8",
           "platform": "Win64",
@@ -1012,6 +1024,11 @@
       ],
       "changelog": [
         {
+          "version": "0.3.5",
+          "date": "2026-12-22",
+          "body": "### Added\n- **Split into Parts.** One post step that cuts a mesh into its parts and saves them as one GLB next to\n  the take, without replacing the imported mesh. It needs MeshForgeCloud 0.6.0 or newer and a Meshy,\n  Tripo or Lux3D key; without them the step is not offered. Choose who does the cutting, or leave it\n  on Automatic, which sends a Meshy 6 or 7 take to Meshy and any other mesh to Tripo, then Lux3D -\n  whichever has a key. Splitters that cannot run are shown greyed with the reason, the cost is shown\n  before you approve it, and nothing is uploaded or spent until you tick the approval boxes. A result\n  with only one part is reported as \"Nothing to split\" and not saved, and the vendor may still charge.\n- **Part Pivots, a post step for split meshes.** It reads an assembled multi-part scene - Split into\n  Parts' GLB, or any multi-part .glb/.gltf you name - and imports each part as its own static mesh with\n  its pivot baked in. In **Auto** the main part, the largest one, stands on its base centre and a lid\n  resting on it hinges on its bottom back edge, where it meets the body; **Auto Hinge Side** picks\n  another side. Every other part, a door for example, pivots at its centre. **Per part** lets you\n  choose each part's pivot (centre, base, the top or bottom edge of a side, a corner, the file's\n  origin) plus an offset; the Parts list is refilled after every run with what was used, so you change\n  only the wrong row. **Same as main part** gives every part the main part's pivot, so in a\n  configurator a swapped-in part placed\n  at the same transform lands in the right place. The definition's finish scales the whole assembly at\n  once, each part's assembled location is recorded, and the definition's own mesh is never replaced.\n  Optional: place the assembled parts in the level. Free and local.\n- **Part splitters for add-ons.** `MeshPartSplitter.h` lets a provider plugin offer its own way of\n  splitting a mesh; the step lists it beside the others.\n\n### Changed\n- A step that files an assembled scene (Split into Parts, Meshy Auto Split) may now be followed in a\n  chain by Part Pivots. Any other step after it is still refused.\n\n### Compatibility\n- Only new headers were added (`MeshPartSplitter.h`, `MeshSplitPartsPipeline.h`,\n  `MeshPartPivotsPipeline.h`); no existing public type changed. Add-ons built against 0.3.4 keep\n  working without a rebuild."
+        },
+        {
           "version": "0.3.4",
           "date": "2026-12-01",
           "body": "### Added\n- **Post steps that file a result instead of importing it.** A step can now save what it made - an\n  assembled scene with several parts, for example - next to the take, without replacing the mesh\n  the definition imported. The Stages tab shows where the file is. MeshForgeCloud's Meshy Auto Split\n  is the first step that works this way.\n- **A post step knows what the take was made from.** Steps now receive the source take's model and\n  triangle count, so a step can refuse a take its vendor will not accept before anything is sent.\n\n### Compatibility\n- Changes MeshForge's public headers. Add-ons built against MeshForge 0.3.3 or earlier must be\n  updated with it: MeshForgeCloud 0.5.0, MeshForgeGarment 0.3.1, MeshForgeGarmentMetaHuman 0.1.1,\n  MeshForgeTrellis and the MeshForge toolsets, all released together."
@@ -1063,6 +1080,18 @@
       ],
       "source": null,
       "versions": [
+        {
+          "version": "0.6.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgecloud-v0.6.0/MeshForgeCloud-0.6.0-UE5.8-Win64.zip",
+          "size": 752412,
+          "sha256": "cb5e6fa03755e15f894b4485396b8b07d34ad5bc32b2076c5cfb2b13e7632091",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgecloud-v0.6.0/MeshForgeCloud-0.6.0-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-22T14:28:20Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgecloud-v0.6.0"
+        },
         {
           "version": "0.5.0",
           "engine": "5.8",
@@ -1137,6 +1166,11 @@
         }
       ],
       "changelog": [
+        {
+          "version": "0.6.0",
+          "date": "2026-12-22",
+          "body": "### Added\n- **Meshy, Tripo and Lux3D as providers for MeshForge's Split into Parts step.** Pick one, or leave the\n  step on Automatic: a Meshy 6/7 take goes to Meshy (10 credits, keeps the texture, nothing uploaded);\n  any other mesh goes to Tripo Mesh Segmentation (70 credits, Quick cap included), or to Lux3D\n  part-split (30 credits) when there is no Tripo key. A mesh over Tripo's 150 MB is not passed on to\n  Lux3D by itself: choose Lux3D to send it there. Each says why it cannot run - no key, or a mesh it does not accept - before anything is sent, and the result is saved\n  as one GLB with one node per part. Automatic uses each provider's default settings; pick the provider\n  by name to change them. Meshy's settings include `auto` and `by_color` modes besides named parts;\n  Tripo's include granularity, the connectivity split and part completion.\n- **Tripo part completion.** Tripo's split settings can close what each part was missing where it met\n  its neighbours, so a lid opens without showing a hollow. **Quick cap**, the default, seals the\n  openings flat for about 30 credits more. **AI completion** rebuilds the hidden surfaces for about 50\n  more. Choose **Off** to pay for the cut only. Nothing more is uploaded, and the cost line shows the\n  total before you approve.\n\n### Changed\n- **Textured Interactive Prop now ends with Split into Parts and Part Pivots.** New copies of the\n  template split the case with Meshy (body and lid) and then run MeshForge's Part Pivots in Auto, so the\n  body and lid arrive as separate meshes with the lid hinged on its back edge. Templates already in your\n  project are left as they are; delete one and run `MeshForge.Cloud.CreateWorkflowTemplates` to get the\n  new chain.\n- **Meshy - Auto Split** is no longer offered when adding a step, and agents can no longer add it by\n  name. Definitions that already have it keep it and it still runs. For new ones use Split into Parts\n  with the Meshy provider; choose its `by_parts` mode and name the parts to send the same request.\n\n### Fixed\n- **Tripo uploads up to 150 MB.** Retexturing a local mesh, Retopology and Smart UV used to refuse any\n  GLB over 20 MiB, which turned away most takes with 4K textures. Larger meshes now go through Tripo's\n  presigned storage upload, up to Tripo's 150 MB limit for models. Split into Parts uploads to Tripo\n  the same way.\n\n### Compatibility\n- Needs MeshForge 0.3.5 or newer. Update both together.\n\n### Known issues\n- Tripo's **AI completion** can invent geometry: a thin panel may come back as a solid blob. The step\n  warns in the log and in its summary when a part grows by more than half its longest side, but it\n  keeps the part. **Quick cap**, the default, did not do this in our test.\n- Tripo re-bakes the texture when it splits, so a split part can look blurrier than the original take.\n- Meshy retires Meshy 7 geometry on 31 December 2026. From that day a saved recipe pinned to meshy-7\n  stops with a message instead of sending a job. Change its geometry model to 7.1; Meshy 7 textures\n  are not affected."
+        },
         {
           "version": "0.5.0",
           "date": "2026-12-01",
@@ -1404,6 +1438,18 @@
       "source": "https://github.com/AutomationForgeHQ/MeshForgeToolset",
       "versions": [
         {
+          "version": "0.3.3",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetoolset-v0.3.3/MeshForgeToolset-0.3.3-UE5.8-Win64.zip",
+          "size": 205806,
+          "sha256": "05e9f4a5ab6336a60764e2dd4e55114ef8a459c60e0e59719ab77ccc9380c6c0",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetoolset-v0.3.3/MeshForgeToolset-0.3.3-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-22T14:30:53Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgetoolset-v0.3.3"
+        },
+        {
           "version": "0.3.2",
           "engine": "5.8",
           "platform": "Win64",
@@ -1489,6 +1535,11 @@
         }
       ],
       "changelog": [
+        {
+          "version": "0.3.3",
+          "date": "2026-12-22",
+          "body": "### Added\n- **List Part Pivots** and **Set Part Pivot.** Read a definition's Part Pivots rows - each part's preset,\n  offset, mesh and assembled location - and set one part's pivot by name, which switches the step to Per\n  part so the next run uses it. Lid hinges use the bottom-edge presets (`BackEdgeBottom` and the like).\n- **List Part Splitters.** Tells an agent which providers MeshForge's Split into Parts step can use\n  right now, what each accepts and costs, and why one is unavailable.\n\n### Fixed\n- A packaged game from a Blueprint-only project with this plugin enabled no longer stops at start with\n  \"The missing dependency is ToolsetRegistry\": the agent-tools dependency is now limited to the editor.\n\n### Compatibility\n- Needs MeshForge 0.3.5 or newer. Update both together."
+        },
         {
           "version": "0.3.2",
           "date": "2026-12-01",
