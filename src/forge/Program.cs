@@ -24,7 +24,7 @@ var settings = Settings.Load();
 var entitlements = new FirebaseEntitlements(http);
 var installer = new Installer(http, state, entitlements, line => Console.WriteLine($"  {line}"));
 
-var engineOpt = new Option<string?>("--engine", "-e") { Description = "Engine version (5.8), full version, or path. Default: the newest found." };
+var engineOpt = new Option<string?>("--engine", "-e") { Description = "Engine version (5.8), full version, or path. Default: the newest found that the plugins have builds for." };
 var projectOpt = new Option<string?>("--project", "-p") { Description = "Install into this project's Plugins folder instead of an engine." };
 var channelOpt = new Option<string>("--channel") { Description = "stable or nightly. Default: the channel chosen in settings (see `forge channel`).", DefaultValueFactory = _ => settings.Channel };
 var offlineOpt = new Option<bool>("--offline") { Description = "Use the cached manifest only." };
@@ -52,9 +52,9 @@ list.Options.Add(engineOpt); list.Options.Add(projectOpt); list.Options.Add(chan
 list.SetAction(async (parse, ct) =>
 {
     var (manifest, fromCache) = await manifestClient.GetAsync(parse.GetValue(offlineOpt), ct);
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
-    var engineVersion = target.engine?.Version ?? "5.8";
     var channel = parse.GetValue(channelOpt)!;
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
+    var engineVersion = target.engine?.Version ?? "5.8";
     var owned = await OwnedOrEmptyAsync(ct);
     Console.WriteLine($"manifest {manifest.GeneratedAt}{(fromCache ? " (cached)" : "")} · target {target.target.Label} · channel {channel}"
                       + (entitlements.IsSignedIn ? $" · account {entitlements.AccountLabel}" : " · not signed in (forge login)"));
@@ -86,9 +86,9 @@ install.Options.Add(engineOpt); install.Options.Add(projectOpt); install.Options
 install.SetAction(async (parse, ct) =>
 {
     var (manifest, _) = await manifestClient.GetAsync(parse.GetValue(offlineOpt), ct);
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
-    var engineVersion = target.engine?.Version ?? new ProjectDescriptor(parse.GetValue(projectOpt)!).EngineAssociation ?? "5.8";
     var channel = parse.GetValue(channelOpt)!;
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
+    var engineVersion = target.engine?.Version ?? new ProjectDescriptor(parse.GetValue(projectOpt)!).EngineAssociation ?? "5.8";
 
     var wanted = new List<PluginInfo>();
     foreach (var name in parse.GetValue(whatArg) ?? [])
@@ -109,7 +109,8 @@ install.SetAction(async (parse, ct) =>
     // tier when its offer has one and a build for this engine is at or above the floor. Without those fields, as before.
     var access = await AccessInputsAsync(engineVersion, channel, owned, parse.GetValue(offlineOpt), ct);
     var unbought = order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NotOwned).Select(p => p.Id).ToList();
-    var belowFloor = order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NeedsLicence).ToList();
+    // A plugin with no build for this engine is not a matter of buying: the loop below says which engine it is built for.
+    var belowFloor = order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NeedsLicence && p.Latest(engineVersion, channel) is not null).ToList();
     foreach (var p in belowFloor)
         Console.Error.WriteLine($"  {FreeTiers.NeedsLicenceLine(p.Id, p.Latest(engineVersion, channel)?.Version, FreeTiers.TierOf(p.Id, access), FreeTiers.FloorOf(p.Id, access))} Buy it at {CloudConfig.PluginsUrl}");
     if (unbought.Count > 0)
@@ -136,7 +137,12 @@ install.SetAction(async (parse, ct) =>
     {
         // The build this account may have: the newest, or a free tier's newest free-tier build.
         var version = FreeTiers.BuildFor(p, access);
-        if (version is null) { Console.WriteLine($"  skipped: {p.Id} has no {channel} release for UE {engineVersion}"); continue; }
+        if (version is null)
+        {
+            var built = EngineChoice.BuiltFor(p, channel);
+            Console.WriteLine($"  skipped: {p.Id} has no {channel} release for UE {engineVersion}{(built.Count > 0 ? $"; it is built for UE {string.Join(", ", built)}" : "")}");
+            continue;
+        }
         try
         {
             var lastPct = -1;
@@ -191,8 +197,8 @@ update.Options.Add(engineOpt); update.Options.Add(projectOpt); update.Options.Ad
 update.SetAction(async (parse, ct) =>
 {
     var (manifest, _) = await manifestClient.GetAsync(parse.GetValue(offlineOpt), ct);
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
     var channel = parse.GetValue(channelOpt)!;
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
     var pending = new List<(PluginInfo p, VersionInfo v)>();
     foreach (var i in state.On(target.target))
     {
@@ -225,9 +231,13 @@ root.Subcommands.Add(update);
 var uninstallArg = new Argument<string[]>("plugins") { Description = "Plugin ids to remove." };
 var uninstall = new Command("uninstall", "Remove installed plugins from a target.");
 uninstall.Arguments.Add(uninstallArg); uninstall.Options.Add(engineOpt); uninstall.Options.Add(projectOpt);
-uninstall.SetAction(parse =>
+uninstall.SetAction(async (parse, ct) =>
 {
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
+    // The same engine install and update choose. Without a catalogue on disk, the newest engine, as before.
+    Manifest? manifest = null;
+    try { (manifest, _) = await manifestClient.GetAsync(offline: true, ct); }
+    catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or InvalidDataException) { }
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, settings.Channel);
     if (!Installer.IsWritable(target.target.Root) && !parse.GetValue(noElevate) && !Elevation.IsElevated())
     {
         var code = Elevation.RelaunchElevated(args);
@@ -531,10 +541,22 @@ async Task<IReadOnlySet<string>> OwnedOrEmptyAsync(CancellationToken ct)
     }
 }
 
-static (InstallTarget target, EngineInstall? engine) ResolveTarget(string? engineSpec, string? project)
+// Without --engine or --project, a catalogue says which engines there are builds for, and the newest of those is used:
+// the engine the hub's window opens on. With a newer engine installed beside it, a line says so.
+static (InstallTarget target, EngineInstall? engine) ResolveTarget(string? engineSpec, string? project, Manifest? manifest = null, string channel = Settings.Stable)
 {
     if (!string.IsNullOrEmpty(project))
         return (InstallTarget.Project(project), null);
+    if (string.IsNullOrWhiteSpace(engineSpec) && manifest is not null)
+    {
+        var found = EngineLocator.Find();
+        if (EngineChoice.Default(found, manifest, channel) is { } best)
+        {
+            if (best != found[0])
+                Console.Error.WriteLine($"  The plugins have no builds for UE {found[0].Version} yet, so this uses UE {best.FullVersion}. Name another engine with --engine.");
+            return (InstallTarget.Engine(best), best);
+        }
+    }
     var engine = EngineLocator.Resolve(engineSpec)
                  ?? throw new InvalidOperationException(engineSpec is null ? "No Unreal Engine installation found." : $"No engine matches '{engineSpec}'. Run `forge engines`.");
     return (InstallTarget.Engine(engine), engine);

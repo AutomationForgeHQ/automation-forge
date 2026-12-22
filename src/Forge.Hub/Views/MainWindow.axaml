@@ -193,7 +193,7 @@
           <StackPanel Spacing="6" IsVisible="{Binding !HasRunners}">
             <TextBlock Classes="display" Text="Nothing to run" FontSize="22" />
             <TextBlock Classes="stamp" TextWrapping="Wrap"
-                       Text="No installed plugin manages something that runs on this machine. MotionForge Kimodo is the one that does today — a local Docker container, or a GPU rented by the hour." />
+                       Text="No installed plugin manages something that runs on this machine. MotionForge Kimodo, FaceForge ACE and SurfaceForge Local do today — a local Docker container, and for the first two a GPU rented by the hour." />
             <TextBlock Classes="stamp" TextWrapping="Wrap" Margin="0,8,0,0"
                        Text="Only plugins installed into an engine appear here. A plugin added to a single project is set up inside that project's editor." />
           </StackPanel>
