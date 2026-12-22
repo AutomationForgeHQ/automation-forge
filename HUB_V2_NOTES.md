@@ -283,8 +283,8 @@ window opened on the newer one and there was nothing to install.
 ### The account API, and an email that is not confirmed
 
 The website can make a new email-and-password account confirm its address before it can use the site, the Hub or a
-download. **That rule is not switched on yet**: it is off until the document `accountPolicy/passwordVerification`
-exists. Once it is, the account API refuses such an account with 403 `email-verification-required`, and the database
+download. **That rule is on since 22 December 2026**: the document
+`accountPolicy/passwordVerification` in the live database holds the cutoff. Accounts created before it are not asked. Once it is, the account API refuses such an account with 403 `email-verification-required`, and the database
 rules refuse its direct reads; accounts made before its `cutoff`, and Google and GitHub sign-ins, are never asked.
 
 - **Ownership comes from `GET me`** (`Forge.Core/Entitlements/FirebaseEntitlements.cs`). Betas 1 to 7 and 0.4.4 read
@@ -356,8 +356,7 @@ Release notes (the pre-release page):
     screen. It no longer does. The Hub also no longer removes your licence when the file with your sign-in is busy for a
     moment.
 
-    The Hub can handle an account that has to confirm its email. If yours is ever asked to, a bar at the top of the window
-    says so, with a button to the account site, where an older beta shows 403 (Forbidden). Open the link we sent you, press
+    A new account made with email and password confirms its address before it can be used. If yours still has to, a bar at the top of the window says so, with a button to the account site, where an older beta shows 403 (Forbidden). Accounts from before 22 December 2026, and Google and GitHub sign-ins, are not asked. Open the link we sent you, press
     I have confirmed, and you are in, with no need to sign out.
 
     Beta: installs beside the Automation Forge Hub, which keeps working. Both use the same sign-in, licence and list of
