@@ -948,6 +948,7 @@ public partial class MainViewModel : ViewModelBase
         }
         if (project is not null && !await MayWriteProjectAsync(project.Path, descriptorChange: false)) return;
         Busy = true;
+        var before = InstalledOnTarget();
         try
         {
             WarnIfEditorRuns();
@@ -955,7 +956,6 @@ public partial class MainViewModel : ViewModelBase
             {
                 var installer = new Installer(_http, _state, _entitlements, Say);
                 var guard = new RunGuard(_manifest);
-                var before = InstalledOnTarget();
                 foreach (var id in ids)
                 {
                     if (uninstall) { if (!installer.Uninstall(Target, id)) Say($"not installed: {id}"); continue; }
@@ -998,7 +998,16 @@ public partial class MainViewModel : ViewModelBase
             SayAfterProjectChange(project, installed: !uninstall);
             await ReinspectProjectsAsync();
         }
+        if (!uninstall) last.AddRange(ProjectsLeftBehind(before));
         foreach (var line in last) Say(line);
+    }
+
+    /// <summary>After a run on an engine: the projects whose own copies were made for what it just changed, one line each.</summary>
+    private IReadOnlyList<string> ProjectsLeftBehind(IReadOnlyDictionary<string, string> before)
+    {
+        if (_manifest is null || Target?.Kind != "engine") return [];
+        var changed = InstalledOnTarget().Where(kv => before.TryGetValue(kv.Key, out var was) && was != kv.Value).Select(kv => kv.Key).ToList();
+        return changed.Count == 0 ? [] : UpdateRun.ProjectsLeftBehind(_manifest, _state.Items, EngineVersion, Channel, changed, Catalogue is { } cat ? cat.ComponentName : null);
     }
 
     /// <summary>A plugin the editor has loaded cannot be replaced; say so before trying, not after.</summary>

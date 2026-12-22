@@ -461,22 +461,27 @@ public partial class MainViewModel
     {
         if (_manifest is null || Target is null || SelectedEngine is null || items.Count == 0) return;
         void Post(InstallEvent e) => Dispatcher.UIThread.Post(() => report(e));
+        // The caller counts what is done when this returns, so every event posted before must have reached it.
+        async Task EventsInAsync() => await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Default);
         var project = Target.Kind == "project" ? TargetProject : null;
         if (project is not null && !await MayWriteProjectAsync(project.Path, descriptorChange: false))
         {
             foreach (var i in items) Post(new InstallEvent(i.Id, InstallEventKind.Declined, Message: $"Close Unreal Editor on {project.Name}, then try again. Nothing changed."));
+            await EventsInAsync();
             return;
         }
         Busy = true;
+        var before = InstalledOnTarget();
         try
         {
             if (Installer.IsWritable(Target.Root))
             {
                 var installer = new Installer(_http, _state, _entitlements, Say);
                 var guard = new RunGuard(_manifest);
-                foreach (var item in items)
+                for (var at = 0; at < items.Count; at++)
                 {
-                    if (ct.IsCancellationRequested) break;
+                    var item = items[at];
+                    if (ct.IsCancellationRequested) { guard.Stopped(items.Skip(at).Select(i => (i.Id, i.InstalledVersion is not null))); break; }
                     if (guard.HeldBy(item.Id) is { } failed)
                     {
                         guard.Failed(item.Id, item.InstalledVersion is not null);
@@ -525,6 +530,8 @@ public partial class MainViewModel
             Busy = false;
             Status = "Ready.";
         }
+        await EventsInAsync();
+        foreach (var line in ProjectsLeftBehind(before)) Say(line);
         if (project is not null)
         {
             SayAfterProjectChange(project, installed: true);

@@ -88,14 +88,14 @@ public static class Elevated
                 var v = chosen.TryGetValue(id, out var want)
                     ? p.Versions.FirstOrDefault(x => x.Version == want && x.Engine == e.Version) ?? p.Latest(e.Version, channel)
                     : p.Latest(e.Version, channel);
-                if (v is null) { Say($"skipped: {id} has no {channel} release for UE {e.Version}"); continue; }
+                if (v is null) { guard.Failed(id, wasHere); Say($"skipped: {id} has no {channel} release for UE {e.Version}"); continue; }
                 Say($"start: {id} {v.Version}");
                 try
                 {
                     var r = installer.InstallAsync(new InstallRequest(p, v, target)).GetAwaiter().GetResult();
                     if (r.Outcome == "already-current") Say($"current: {id} {v.Version}"); else guard.Changed(id);
                 }
-                catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException)
+                catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException or TaskCanceledException)
                 {
                     guard.Failed(id, wasHere);
                     Say($"failed: {id} — {ex.Message}"); failures++;

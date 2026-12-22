@@ -1,3 +1,4 @@
+using Forge.Core.Installs;
 using Forge.Core.Manifest;
 
 namespace Forge.Core.Catalogue;
@@ -64,10 +65,13 @@ public sealed record UpdateRun(IReadOnlyList<RunStep> Steps, IReadOnlyList<RunHo
         get
         {
             var asked = Held.Where(h => h.Asked).ToList();
-            if (asked.Count > 0 && !Steps.Any(s => s.Asked)) return $"Cannot be updated yet: {asked[0].Why}";
-            return string.Join(" ", new[] { AlsoLine }.Concat(Held.Select(h => $"{h.Name} stays as it is: {h.Why}")).Concat(Stays).Where(l => l.Length > 0));
+            return asked.Count > 0 && !Steps.Any(s => s.Asked) ? $"Cannot be updated yet: {asked[0].Why}" : Details;
         }
     }
+
+    /// <summary>The same for many tools at once, so each one that waits is named.</summary>
+    public string Details =>
+        string.Join(" ", new[] { AlsoLine }.Concat(Held.Select(h => $"{h.Name} stays as it is: {h.Why}")).Concat(Stays).Where(l => l.Length > 0));
 
     /// <summary>"A", "A and B", "A, B and C".</summary>
     internal static string Join(IReadOnlyList<string> names) =>
@@ -133,9 +137,12 @@ public sealed record UpdateRun(IReadOnlyList<RunStep> Steps, IReadOnlyList<RunHo
             var have = Have(p.Id);
             var newest = Newest(p);
             var build = FreeTiers.BuildFor(p, inputs);
-            // Asked for and already the one it would get, or nothing is built for this engine: the run says so itself.
-            if (newest is null || have is not null && (build ?? newest).Version == have) { Add(p, build?.Version, because); return; }
-            if (build is null)
+            // Nothing is built for this engine: the run says so itself.
+            if (newest is null) { Add(p, null, because); return; }
+            // Already the one it would get: it stays, and what it needs still comes when that is older or gone (the mix an
+            // earlier version could leave behind).
+            var current = have is not null && (build ?? newest).Version == have;
+            if (!current && build is null)
             {
                 var reason = FreeTiers.AccessOf(p, inputs) == PaidAccess.NotOwned ? HoldReason.NotOwned : HoldReason.NeedsLicence;
                 Hold(p, p.Id, reason, reason == HoldReason.NotOwned ? "it is not on your account."
@@ -143,10 +150,14 @@ public sealed record UpdateRun(IReadOnlyList<RunStep> Steps, IReadOnlyList<RunHo
                 return;
             }
             // A free-tier copy never goes back to an older build (FreeTiers.OffersUpdate): nothing to do.
-            if (have is not null && FreeTiers.AccessOf(p, inputs) == PaidAccess.FreeTier && !TrackPlanner.IsNewer(build.Version, have)) return;
+            if (!current && have is not null && FreeTiers.AccessOf(p, inputs) == PaidAccess.FreeTier && !TrackPlanner.IsNewer(build!.Version, have)) return;
             var needs = m.Closure(p).Where(d => d.Id != p.Id).ToList();
             foreach (var d in needs)
-                if (Blocks(d) is { } b) { Hold(p, d.Id, b.reason, b.why); return; }
+                if (Blocks(d) is { } b)
+                {
+                    if (current) Add(p, build?.Version, because); else Hold(p, d.Id, b.reason, b.why);
+                    return;
+                }
 
             var changed = new List<PluginInfo>();
             foreach (var d in needs)
@@ -160,8 +171,8 @@ public sealed record UpdateRun(IReadOnlyList<RunStep> Steps, IReadOnlyList<RunHo
                 Add(d, to.Version, p.Id);
                 changed.Add(d);
             }
-            Add(p, build.Version, because);
-            changed.Add(p);
+            Add(p, build?.Version, because);
+            if (!current) changed.Add(p);
             foreach (var c in changed) TakeDependents(c);
         }
 
@@ -190,6 +201,29 @@ public sealed record UpdateRun(IReadOnlyList<RunStep> Steps, IReadOnlyList<RunHo
                 if (steps.TryGetValue(p.Id, out var step) && placed.Add(p.Id)) sorted.Add(step);
         return new UpdateRun(sorted, held.Values.ToList(), stays) { NameOf = name };
     }
+
+    /// <summary>
+    /// An engine's tool changed, and a project on that engine keeps its own older copy of something that needs it (Kovati Hub
+    /// put it there, because the engine has the rest). The run of an engine does not write into projects, so each one is
+    /// named: "Game has its own MeshForgeCloud, made for the older version. Update it there before you open Game."
+    /// </summary>
+    public static IReadOnlyList<string> ProjectsLeftBehind(Manifest.Manifest manifest, IEnumerable<InstalledPlugin> receipts, string engine, string channel,
+        IReadOnlyCollection<string> changed, Func<string, string>? nameOf = null)
+    {
+        var name = nameOf ?? (id => id);
+        var lines = new List<string>();
+        foreach (var root in receipts.Where(r => r.TargetKind == "project" && r.Engine == engine).GroupBy(r => r.TargetRoot, StringComparer.OrdinalIgnoreCase))
+        {
+            var here = root.Select(r => r.Plugin).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var behind = root.Where(r => manifest.Plugin(r.Plugin) is { } p && p.Latest(engine, channel) is { } newest && TrackPlanner.IsNewer(newest.Version, r.Version)
+                                         && manifest.Closure(p).Any(d => d.Id != p.Id && !here.Contains(d.Id) && changed.Contains(d.Id, StringComparer.OrdinalIgnoreCase)))
+                .Select(r => name(manifest.Plugin(r.Plugin)!.Id)).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            // <project>\Plugins\AutomationForge
+            if (behind.Count == 0 || Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(root.Key.TrimEnd('\\', '/')))) is not { Length: > 0 } project) continue;
+            lines.Add($"{project} has its own {Join(behind)}, made for the older version. Update {(behind.Count == 1 ? "it" : "them")} there before you open {project}.");
+        }
+        return lines;
+    }
 }
 
 /// <summary>
@@ -211,6 +245,12 @@ public sealed class RunGuard(Manifest.Manifest manifest)
     public void Failed(string id, bool wasInstalled)
     {
         if (_failed.Add(id) && wasInstalled) _leftBehind.Add(id);
+    }
+
+    /// <summary>It was stopped before these were reached: none of them changed.</summary>
+    public void Stopped(IEnumerable<(string Id, bool WasInstalled)> rest)
+    {
+        foreach (var (id, wasInstalled) in rest) Failed(id, wasInstalled);
     }
 
     /// <summary>"it needs MeshForge, which could not be installed." for something held back.</summary>

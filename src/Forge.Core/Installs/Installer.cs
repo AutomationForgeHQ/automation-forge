@@ -86,8 +86,8 @@ public sealed class Installer
         try
         {
             ZipFile.ExtractToDirectory(archive, staging);
-            var folder = Directory.GetDirectories(staging).SingleOrDefault()
-                         ?? throw new InvalidDataException("The package does not contain exactly one plugin folder.");
+            var folder = Directory.GetDirectories(staging) is [var only] ? only
+                         : throw new InvalidDataException("The package does not contain exactly one plugin folder.");
             var descriptor = Path.Combine(folder, $"{plugin.Id}.uplugin");
             if (!File.Exists(descriptor))
                 throw new InvalidDataException($"The package has no {plugin.Id}.uplugin at its root.");

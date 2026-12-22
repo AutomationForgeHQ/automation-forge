@@ -412,7 +412,7 @@ public static class TrackPlanner
             var action = have is null ? PlanAction.Install
                 : inputs.Pins.ContainsKey(p.Id) || !IsNewer(build.Version, have) ? PlanAction.Current
                 : PlanAction.Update;
-            return new PlanItem(p.Id, action, build.Version, have, build.Size, o.role, o.cap, o.product, o.neededBy, tier);
+            return new PlanItem(p.Id, action, action == PlanAction.Current ? have! : build.Version, have, build.Size, o.role, o.cap, o.product, o.neededBy, tier);
         }).ToList();
 
         // 9: what changes together (0.5.0-beta.9): nothing goes over an older dependency that cannot be updated here, and an

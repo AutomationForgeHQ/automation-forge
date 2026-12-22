@@ -389,12 +389,28 @@ could end up with an editor that stops at start. No tag `kovati-hub-v0.5.0-beta.
 - **Where it is said before the press**: under the row in Library, on the project's page and on "Everything on this
   machine", under the button on a product page, and in a track's component list (UPDATED WITH THEM).
 - **`forge`**: "also: MeshForge 0.3.4 -> 0.4.0", "held back: X - it needs ...". Exit codes: 1 a failure, or a project
-  that waits on its engine; 5 something that needs an account or a licence; 0 when a pin or a missing build explains it.
+  that waits on its engine, or something you named that waits for a pinned one; 5 something that needs an account or a
+  licence; 0 when a pin (`forge update`) or a missing build explains it.
   `forge update` also uses the Lite build an account may have, where it asked for the newest and failed; for a project
   it takes the project's engine, not the one in the receipt; and "in use by Unreal Editor" no longer ends the run.
-- **Known and left**: projects are not looked at when their engine is updated. A project with its own MeshForgeCloud on an
-  engine's MeshForge has to be updated on its own page afterwards.
+- **Projects on that engine** are not written when the engine is updated. A project with its own MeshForgeCloud on an
+  engine's MeshForge is named after the run, in the window and by `forge` (`UpdateRun.ProjectsLeftBehind`, from the
+  receipts): "Game has its own MeshForge Cloud engine, made for the older version. Update it there before you open Game."
 - **Tests.** `UpdateRunTests`.
+
+A second pass before the build changed this:
+
+- **A plugin that is current still brings what it needs** when that is older or missing: the mix beta.8 could leave.
+- **`forge install X`** no longer updates a pinned plugin that X needs; it holds X back and exits 1, as the window does.
+- **`forge` in a project** counts the copies in Plugins\AutomationForge without a receipt here (a teammate committed
+  them), as the window does. Before, `forge install MeshForge` left such a MeshForgeCloud at its old version.
+- **Cancel, Ctrl+C or a timeout halfway** says what was left at the older version (`RunGuard.Stopped`); a timeout in
+  `forge` or the elevated helper no longer ends the run without a word. A package with two folders is a failed install,
+  not a crash.
+- **A track's last line** counted one component short when the account answered at once ("2 of 3 components", "partly on
+  this computer"): the panel now waits for every event. This was in beta.8 too.
+- **The tip on Update all** does not count a tool that has to wait. A pinned component in a plan shows its own version.
+- **`forge logout`** with `account.bin` held open says it could not sign out, not "not signed in".
 
 ### Carried over from Hub 0.4.6 (stable commit a4c1fc5)
 

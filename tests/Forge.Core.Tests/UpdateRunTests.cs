@@ -1,5 +1,6 @@
 using Forge.Core.Catalogue;
 using Forge.Core.Cloud;
+using Forge.Core.Installs;
 using Forge.Core.Manifest;
 using Xunit;
 
@@ -66,6 +67,24 @@ public class UpdateRunTests
 
         installed["MeshForgeCloud"] = "0.4.0";
         Assert.Equal(["MeshForgeCloud"], Run(Fixtures.Inputs(installed: installed), "MeshForgeCloud").Ids); // the install says "current"
+    }
+
+    [Fact]
+    public void A_current_plugin_still_brings_what_it_needs_when_that_is_older_or_gone()
+    {
+        // What beta.8 could leave behind: Cloud updated alone.
+        var installed = Behind("MeshForge", "MeshForgeToolset");
+        installed["MeshForgeCloud"] = "0.4.0";
+        Assert.Equal(["MeshForge", "MeshForgeCloud", "MeshForgeToolset"], Run(Fixtures.Inputs(installed: installed), "MeshForgeCloud").Ids.Order());
+
+        installed.Remove("MeshForge");
+        Assert.Contains("MeshForge", Run(Fixtures.Inputs(installed: installed), "MeshForgeCloud").Ids);
+
+        // Pinned, it stays, and Cloud is simply current: nothing was held back.
+        installed["MeshForge"] = "0.3.1";
+        var pinned = Run(Fixtures.Inputs(installed: installed, pins: new Dictionary<string, string> { ["MeshForge"] = "0.3.1" }), "MeshForgeCloud");
+        Assert.Equal(["MeshForgeCloud"], pinned.Ids);
+        Assert.Empty(pinned.Held);
     }
 
     [Fact]
@@ -168,6 +187,38 @@ public class UpdateRunTests
         Assert.DoesNotContain("left as", list.UpdateAllTip);
     }
 
+    [Fact]
+    public void The_update_all_tip_does_not_count_a_tool_that_has_to_wait()
+    {
+        var pins = new Dictionary<string, string> { ["MeshForge"] = "0.3.1" };
+        string Tip(params string[] ids)
+        {
+            var installed = Behind(ids);
+            installed["MeshForgeGarment"] = "0.2.0"; // a tool of its own that needs MeshForge
+            return UpdatePlanner.Build(Fixtures.Inputs(installed: installed, owned: ["MeshForgeGarment"], pins: pins)).UpdateAllTip;
+        }
+        Assert.StartsWith("Nothing can be updated yet. ", Tip("MeshForge"));
+        Assert.Contains("which is pinned at 0.3.1. Unpin MeshForge first.", Tip("MeshForge"));
+        Assert.StartsWith("Updates 1 tool. ", Tip("MeshForge", "MotionForge"));
+    }
+
+    [Fact]
+    public void A_project_with_its_own_older_copy_is_named_after_its_engine_changed()
+    {
+        var game = Path.Combine("D:", "Work", "Game", "Plugins", "AutomationForge");
+        InstalledPlugin At(string id, string version, string kind, string root, string engine = "5.8") =>
+            new() { Plugin = id, Version = version, Engine = engine, TargetKind = kind, TargetRoot = root };
+        IReadOnlyList<string> Lines(params InstalledPlugin[] receipts) =>
+            UpdateRun.ProjectsLeftBehind(Fixtures.Manifest(), receipts, "5.8", Settings.Stable, ["MeshForge"]);
+
+        Assert.Equal("Game has its own MeshForgeCloud, made for the older version. Update it there before you open Game.",
+            Assert.Single(Lines(At("MeshForgeCloud", "0.3.0", "project", game), At("MotionForge", "0.4.0", "project", game))));
+        Assert.Empty(Lines(At("MeshForgeCloud", "0.4.0", "project", game)));                                             // the newest already
+        Assert.Empty(Lines(At("MeshForgeCloud", "0.3.0", "project", game), At("MeshForge", "0.3.1", "project", game)));  // and its own MeshForge with it
+        Assert.Empty(Lines(At("MeshForgeCloud", "0.3.0", "engine", game)));
+        Assert.Empty(Lines(At("MeshForgeCloud", "0.3.0", "project", game, engine: "5.7")));
+    }
+
     // ── the track planner ────────────────────────────────────────────────
 
     [Fact]
@@ -198,6 +249,7 @@ public class UpdateRunTests
         var cloud = inputs.Catalogue.ProductOfComponent("MeshForgeCloud")!.Slug;
         var plan = TrackPlanner.Plan(track, new TrackSelection([cap.Id], new Dictionary<string, IReadOnlyCollection<string>> { [cap.Id] = [cloud] }), inputs);
         Assert.DoesNotContain(plan.Items, i => i.Id == "MeshForgeCloud");
+        Assert.Equal("0.3.1", Assert.Single(plan.Items, i => i.Id == "MeshForge").Version); // what is here, not what is out
         Assert.Contains(plan.Drops, d => d.Id == "MeshForgeCloud" && d.Reason == PlanDrop.Held && d.Message.Contains("pinned at 0.3.1"));
     }
 
@@ -223,6 +275,15 @@ public class UpdateRunTests
         guard.Failed("MeshForgeCloud", wasInstalled: true);
         guard.Failed("MeshForgeToolset", wasInstalled: false); // never here: nothing to load
         Assert.Equal("MeshForgeCloud is still the older version, and what it needs was updated. Update again before you open Unreal.", guard.Warning());
+    }
+
+    [Fact]
+    public void Stopping_halfway_names_what_was_left_behind()
+    {
+        var guard = new RunGuard(Fixtures.Manifest());
+        guard.Changed("MeshForge");
+        guard.Stopped([("MeshForgeCloud", true), ("MeshForgeTrellis", false), ("MotionForge", true)]);
+        Assert.StartsWith("MeshForgeCloud is still the older version", guard.Warning());
     }
 
     [Fact]

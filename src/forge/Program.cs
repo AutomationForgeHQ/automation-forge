@@ -229,9 +229,13 @@ install.SetAction(async (parse, ct) =>
     var owned = await OwnedOrEmptyAsync(ct);
     // Free tiers (0.5.0-beta.7): a paid plugin the account does not hold licensed installs as its free tier when its
     // offer has one and a build for this engine is at or above the floor. Without those fields, as before.
-    var installed = state.On(target.target).GroupBy(i => i.Plugin, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Version, StringComparer.OrdinalIgnoreCase);
+    var installed = InstalledOn(target.target, manifest);
     // Without receipts: a paid plugin with no free tier installs only when the account holds it, as before.
     var access = await AccessInputsAsync(manifest, engineVersion, channel, target.target.Kind, owned, parse.GetValue(offlineOpt), ct);
+    var pins = HubState.Load().Pins;
+    var named = wanted.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    // A pinned plugin is updated when it is named, never because something named needs it (as in Kovati Hub).
+    order.RemoveAll(p => pins.ContainsKey(p.Id) && installed.ContainsKey(p.Id) && !named.Contains(p.Id));
     // A plugin with no build for this engine is not a matter of buying: the loop below says which engine it is built for.
     var needsBuying = order.Where(p => FreeTiers.NeedsBuying(p, access)).ToList();
     var unbought = needsBuying.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NotOwned).Select(p => p.Id).ToList();
@@ -248,11 +252,13 @@ install.SetAction(async (parse, ct) =>
     }
     // What must change together (0.5.0-beta.9): the installed plugins that need one of these and have an update waiting
     // come along, and nothing is put over a dependency that cannot come (not on the account, older in the engine).
-    var runInputs = access with { Installed = installed, ProvidedElsewhere = elsewhere ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), Pins = HubState.Load().Pins };
+    var runInputs = access with { Installed = installed, ProvidedElsewhere = elsewhere ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), Pins = pins };
     var run = UpdateRun.For(order.Select(p => p.Id), runInputs, id => id);
-    SayRun(run, wanted.Select(p => p.Id));
+    SayRun(run, named);
     order = run.Ids.Select(id => manifest.Plugin(id)!).ToList();
-    if (order.Count == 0) return unbought.Count > 0 ? 5 : HoldExitCode(run);
+    // Named, and it waits for something pinned: not installed, so not a success.
+    var waits = run.Held.Any(h => h.Reason == HoldReason.Pinned && named.Contains(h.Id)) ? 1 : 0;
+    if (order.Count == 0) return unbought.Count > 0 ? 5 : Math.Max(HoldExitCode(run), waits);
     foreach (var p in order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.FreeTier))
         Console.WriteLine($"  {p.Id}: not licensed, so it installs as {FreeTiers.Word(FreeTiers.TierOf(p.Id, access))}. Buy Full at {CloudConfig.PluginsUrl} and it becomes Full with no reinstall.");
 
@@ -287,15 +293,17 @@ install.SetAction(async (parse, ct) =>
             if (result.Outcome != "already-current") guard.Changed(p.Id);
             else Console.WriteLine($"  current: {p.Id} {version.Version}{(FreeTiers.AccessOf(p, access) == PaidAccess.FreeTier ? $" ({FreeTiers.Word(FreeTiers.TierOf(p.Id, access))})" : "")}");
         }
-        catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException)
+        catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException or OperationCanceledException)
         {
             guard.Failed(p.Id, installed.ContainsKey(p.Id));
             Console.Write("\r"); Console.Error.WriteLine($"  failed: {p.Id} — {ex.Message}"); failures++;
+            if (ct.IsCancellationRequested) { guard.Stopped(order.Select(o => (o.Id, installed.ContainsKey(o.Id))).SkipWhile(o => o.Id != p.Id)); break; }
         }
     }
     if (guard.Warning() is { } warning) Console.Error.WriteLine($"  {warning}");
+    SayProjectsLeftBehind(target.target, manifest, engineVersion, channel, installed);
     AfterProjectChange(target.target);
-    return failures > 0 ? 1 : unbought.Count > 0 ? 5 : HoldExitCode(run);
+    return failures > 0 ? 1 : unbought.Count > 0 ? 5 : Math.Max(HoldExitCode(run), waits);
 });
 root.Subcommands.Add(install);
 
@@ -343,12 +351,12 @@ update.SetAction(async (parse, ct) =>
     if (!GuardProject(target.target, parse.GetValue(yesOpt))) return 6;
     var pending = new List<PluginInfo>();
     var pins = parse.GetValue(includePinnedOpt) ? [] : HubState.Load().Pins;
-    var installed = state.On(target.target).GroupBy(i => i.Plugin, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Version, StringComparer.OrdinalIgnoreCase);
-    foreach (var i in state.On(target.target))
+    var installed = InstalledOn(target.target, manifest);
+    foreach (var (id, have) in installed)
     {
-        var p = manifest.Plugin(i.Plugin); if (p is null) continue;
+        var p = manifest.Plugin(id); if (p is null) continue;
         var latest = p.Latest(target.version, channel);
-        if (latest is null || latest.Version == i.Version) continue;
+        if (latest is null || latest.Version == have) continue;
         if (pins.TryGetValue(p.Id, out var at))
         {
             Console.WriteLine($"  pinned: {p.Id} at {at}, {latest.Version} is out (forge update --include-pinned updates it)");
@@ -387,13 +395,15 @@ update.SetAction(async (parse, ct) =>
             var r = await installer.InstallAsync(new InstallRequest(p, v, target.target), force: false, null, ct);
             if (r.Outcome != "already-current") guard.Changed(id);
         }
-        catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException)
+        catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException or OperationCanceledException)
         {
             guard.Failed(id, installed.ContainsKey(id));
             Console.Error.WriteLine($"  failed: {p.Id} — {ex.Message}"); failures++;
+            if (ct.IsCancellationRequested) { guard.Stopped(run.Ids.SkipWhile(o => o != id).Select(o => (o, installed.ContainsKey(o)))); break; }
         }
     }
     if (guard.Warning() is { } warning) Console.Error.WriteLine($"  {warning}");
+    SayProjectsLeftBehind(target.target, manifest, target.version, channel, installed);
     AfterProjectChange(target.target);
     return failures > 0 ? 1 : HoldExitCode(run, ownToo: true);
 });
@@ -519,11 +529,12 @@ root.Subcommands.Add(login);
 var logout = new Command("logout", "Forget the sign-in kept on this machine.");
 logout.SetAction(_ =>
 {
-    if (!entitlements.IsSignedIn) { Console.WriteLine("  not signed in"); return 0; }
+    // A sign-in that is here and could not be read (its file is held open) is not signed out.
+    if (!entitlements.IsSignedIn && !AuthState.Exists) { Console.WriteLine("  not signed in"); return 0; }
     var who = entitlements.AccountLabel;
     // The licence goes with it.
     if (!entitlements.SignOut()) { Console.Error.WriteLine($"  {FirebaseEntitlements.SignOutBlockedMessage}"); return 1; }
-    Console.WriteLine($"  signed out {who}");
+    Console.WriteLine($"  signed out {who}".TrimEnd());
     return 0;
 });
 root.Subcommands.Add(logout);
@@ -718,7 +729,7 @@ async Task<int> InstallTrackAsync(ParseResult parse, string trackName, Cancellat
     var agents = parse.GetValue(agentsOpt) ? true : parse.GetValue(noAgentsOpt) ? false : hubState.AgentsOn;
     var installed = target is null
         ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        : state.On(target).GroupBy(i => i.Plugin, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Version, StringComparer.OrdinalIgnoreCase);
+        : InstalledOn(target, manifest);
     var owned = await OwnedOrEmptyAsync(ct);
     var inputs = new PlanInputs
     {
@@ -805,10 +816,11 @@ async Task<int> InstallTrackAsync(ParseResult parse, string trackName, Cancellat
             var r = await installer.InstallAsync(new InstallRequest(p, version, target), parse.GetValue(forceOpt), null, ct);
             if (r.Outcome != "already-current") guard.Changed(p.Id);
         }
-        catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException)
+        catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException or IOException or OperationCanceledException)
         {
             guard.Failed(p.Id, item.InstalledVersion is not null);
             Console.Error.WriteLine($"  failed: {p.Id} — {ex.Message}"); failures++;
+            if (ct.IsCancellationRequested) { guard.Stopped(plan.ToChange.SkipWhile(i => i.Id != item.Id).Select(i => (i.Id, i.InstalledVersion is not null))); break; }
         }
     }
     if (guard.Warning() is { } warning) Console.Error.WriteLine($"  {warning}");
@@ -816,21 +828,43 @@ async Task<int> InstallTrackAsync(ParseResult parse, string trackName, Cancellat
     hubState.RecordTrack(track.Slug, target.Root, plan.Capabilities, selection.Engines);
     hubState.LastTarget = target.Root;
     hubState.Save();
+    SayProjectsLeftBehind(target, manifest, engineVersion, channel, installed);
     AfterProjectChange(target);
     return failures == 0 ? 0 : 1;
 }
 
 // What a project already has from somewhere other than Kovati Hub's folder in it (its engine, a copy of its
 // own): id to version. Null for an engine target.
-Dictionary<string, string>? ProvidedTo(InstallTarget target, Manifest manifest)
+Dictionary<string, string>? ProvidedTo(InstallTarget target, Manifest manifest) =>
+    target.Kind != "project" ? null
+    : InspectProject(target, manifest) is { } report ? ProjectService.ProvidedElsewhere(report)
+    : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+// Id to version of what is installed on a target: the receipts, and in a project also the copies in Kovati Hub's folder
+// without a receipt on this computer (a teammate installed and committed them), as the window counts them.
+Dictionary<string, string> InstalledOn(InstallTarget target, Manifest manifest)
 {
-    if (target.Kind != "project") return null;
-    var uproject = ProjectLocator.UProjectOfReceiptRoot(target.Root);
-    if (uproject is null) return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    var map = state.On(target).GroupBy(i => i.Plugin, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Version, StringComparer.OrdinalIgnoreCase);
+    if (target.Kind == "project" && InspectProject(target, manifest) is { } report)
+        foreach (var p in report.Plugins)
+            if (p.ProjectCopy is { ManagedByHub: true, Version: { Length: > 0 } version }) map.TryAdd(p.Id, version);
+    return map;
+}
+
+// After a change on an engine: the projects whose own copies were made for what it just changed.
+void SayProjectsLeftBehind(InstallTarget target, Manifest manifest, string engineVersion, string channel, IReadOnlyDictionary<string, string> before)
+{
+    if (target.Kind != "engine") return;
+    var changed = state.On(target).Where(i => before.TryGetValue(i.Plugin, out var was) && was != i.Version).Select(i => i.Plugin).ToList();
+    foreach (var line in UpdateRun.ProjectsLeftBehind(manifest, state.Items, engineVersion, channel, changed)) Console.Error.WriteLine($"  {line}");
+}
+
+ProjectReport? InspectProject(InstallTarget target, Manifest manifest)
+{
+    if (ProjectLocator.UProjectOfReceiptRoot(target.Root) is not { } uproject) return null;
     var ids = new HashSet<string>(manifest.Plugins.Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
     var deps = manifest.Plugins.ToDictionary(p => p.Id, p => (IReadOnlyList<string>)p.Dependencies, StringComparer.OrdinalIgnoreCase);
-    var report = ProjectInspector.Inspect(new FoundProject(uproject, ProjectSource.None, null), EngineLocator.Find(), ids, deps, state.Items, EngineLocator.RegisteredBuilds());
-    return ProjectService.ProvidedElsewhere(report);
+    return ProjectInspector.Inspect(new FoundProject(uproject, ProjectSource.None, null), EngineLocator.Find(), ids, deps, state.Items, EngineLocator.RegisteredBuilds());
 }
 
 // Never write into a project whose editor is open: Unreal holds its plugins and keeps its own copy of the .uproject.

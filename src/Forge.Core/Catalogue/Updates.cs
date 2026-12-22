@@ -54,7 +54,10 @@ public sealed record UpdateList(IReadOnlyList<ProductUpdate> Rows)
         {
             var labs = Labs.Count(r => !r.Parts.All(p => Run.Ids.Contains(p.Id, StringComparer.OrdinalIgnoreCase)));
             var pinned = Pinned.Count();
-            var line = $"Updates {Words.Count(Count, "tool")}.{(Run.Preview.Length > 0 ? " " + Run.Preview : "")}";
+            // A row whose parts all have to wait is not one it updates; Run says why it waits.
+            var n = Regular.Count(r => r.Parts.Any(p => Run.Ids.Contains(p.Id, StringComparer.OrdinalIgnoreCase)));
+            var line = n > 0 || Count == 0 ? $"Updates {Words.Count(n, "tool")}." : "Nothing can be updated yet.";
+            if (Run.Details.Length > 0) line += " " + Run.Details;
             if (labs == 0 && pinned == 0) return line;
             var left = new List<string>();
             if (labs > 0) left.Add(Words.Count(labs, "Labs update"));
