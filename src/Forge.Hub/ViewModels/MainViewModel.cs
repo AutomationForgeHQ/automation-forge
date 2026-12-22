@@ -237,10 +237,11 @@ public partial class MainViewModel : ViewModelBase
         // An engine the editor named that discovery did not list (a source build elsewhere) is still a target.
         if (preferred is not null && !Engines.Any(e => SamePath(e.Path, preferred.Path))) Engines.Add(preferred);
         RestoreChosenEngine();
-        SelectedEngine = Engines.FirstOrDefault(e => preferred is not null && SamePath(e.Path, preferred.Path))
-                         ?? Engines.FirstOrDefault(e => HubState.LastTarget is { } last && SamePath(e.PluginRoot, last))
-                         ?? Engines.FirstOrDefault();
-        InitV2();
+        if (preferred is not null) _opening.Settle();
+        _opening.Do(() => SelectedEngine = Engines.FirstOrDefault(e => preferred is not null && SamePath(e.Path, preferred.Path))
+                                           ?? Engines.FirstOrDefault(e => HubState.LastTarget is { } last && SamePath(e.PluginRoot, last))
+                                           ?? Engines.FirstOrDefault());
+        InitV2(); // and the remembered target, when it is a project (RebuildTargets)
         RefreshMachineSurface();
         _ = RefreshAsync(loadOwned: true);
         if (_settings.CheckForUpdates) _ = CheckHubUpdateAsync(quiet: true);
@@ -276,6 +277,7 @@ public partial class MainViewModel : ViewModelBase
             _manifest = manifest;
             _state.Reload();
             Rebuild();
+            ChooseEngine();
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or InvalidDataException or System.Text.Json.JsonException) { }
         MarkChecked(checkedAt ?? DateTimeOffset.Now);
@@ -318,7 +320,20 @@ public partial class MainViewModel : ViewModelBase
         Say($"Checked {CheckedAt}.");
     }
 
-    partial void OnSelectedEngineChanged(EngineInstall? value) { SyncTargetToEngine(); Rebuild(); RememberTarget(); }
+    /// <summary>Whether the engine is a person's choice yet, and whether a change under way is the Hub's own.</summary>
+    private readonly OpeningEngine _opening = new();
+
+    partial void OnSelectedEngineChanged(EngineInstall? value) { _opening.Changed(); SyncTargetToEngine(); Rebuild(); RememberTarget(); }
+
+    /// <summary>
+    /// The first list of tools says which engines have builds: open on the newest of those, once. An engine or project a
+    /// person picked while the list was loading, one remembered from last time, or --engine, stays.
+    /// </summary>
+    private void ChooseEngine()
+    {
+        if (_opening.Choose(Engines, _manifest, Channel, SelectedEngine) is { } best) _opening.Do(() => SelectedEngine = best);
+    }
+
     partial void OnUpdatesCountChanged(int value) { OnPropertyChanged(nameof(HasUpdates)); OnPropertyChanged(nameof(UpdatesLabel)); }
 
     partial void OnIsNightlyChanged(bool value)
@@ -358,6 +373,7 @@ public partial class MainViewModel : ViewModelBase
             _manifest = manifest;
             SourceStamp = $"{found.Releases} releases · checked {found.CheckedAt.ToLocalTime():HH:mm}{(found.FromCache || manifestCached ? " · offline copy" : "")}";
             CheckedAt = found.CheckedAt.ToLocalTime().ToString("HH:mm");
+            ChooseEngine();
             _state.Reload();
             // Ownership too, not just the catalogue. Buying happens in a browser,
             // and Refresh is what a person presses when they come back — without

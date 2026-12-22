@@ -87,6 +87,7 @@ public partial class MainViewModel
     partial void OnSelectedTargetChanged(TargetOption? value)
     {
         if (value is null || _syncingTarget) return;
+        _opening.Changed();
         _syncingTarget = true;
         try
         {
@@ -129,8 +130,11 @@ public partial class MainViewModel
     private void RebuildTargets()
     {
         var before = SelectedTarget?.Root;
-        var keep = before ?? HubState.LastTarget;
         RebuildTargetsQuietly();
+        // At start: the target remembered from last time, a project too (the engine of the first moment is not a choice).
+        var remembered = !_opening.Settled && HubState.LastTarget is { } last && Targets.Any(o => SamePath(o.Root, last)) ? last : null;
+        if (remembered is not null) _opening.Settle();
+        var keep = remembered ?? before ?? HubState.LastTarget;
         var chosen = (keep is null ? null : Targets.FirstOrDefault(o => SamePath(o.Root, keep)))
                      ?? Targets.FirstOrDefault(o => !o.IsProject && SelectedEngine is not null && SamePath(o.Engine.Path, SelectedEngine.Path))
                      ?? Targets.FirstOrDefault();
@@ -141,7 +145,7 @@ public partial class MainViewModel
         if (engine is not null && !ReferenceEquals(SelectedEngine, engine))
         {
             _syncingTarget = true;
-            try { SelectedEngine = engine; }
+            try { _opening.Do(() => SelectedEngine = engine); }
             finally { _syncingTarget = false; }
         }
         else if (before is null || chosen is null || !SamePath(before, chosen.Root)) Rebuild();
@@ -378,11 +382,12 @@ public partial class MainViewModel
             Say($"{p.Name} uses {p.Engine.Label}, so Kovati Hub cannot change it here.");
             return;
         }
-        SelectedTarget = option;
+        // For this one run: not a choice, so neither the project nor the target put back is remembered.
+        _opening.Do(() => SelectedTarget = option);
         try { await action(); }
         finally
         {
-            if (before is not null && Targets.FirstOrDefault(t => SamePath(t.Root, before.Root)) is { } back) SelectedTarget = back;
+            if (before is not null && Targets.FirstOrDefault(t => SamePath(t.Root, before.Root)) is { } back) _opening.Do(() => SelectedTarget = back);
             await ReinspectProjectsAsync();
         }
     }

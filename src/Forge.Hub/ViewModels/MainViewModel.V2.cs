@@ -93,8 +93,9 @@ public partial class MainViewModel
     private void RememberTarget()
     {
         _targetWritable = null;
-        // Not while the first start is still choosing: the engine is set before the projects are known.
-        if (!_targetsReady || Target is null) return;
+        // Not while the first start is still choosing: the engine is set before the projects are known. And never the
+        // Hub's own choice: only what a person picked is there next time.
+        if (_opening.ByHub || !_targetsReady || Target is null) return;
         if (HubState.LastTarget is { } last && SamePath(last, Target.Root)) return;
         HubState.LastTarget = Target.Root;
         // Not before the first-start migration: saving first would make the file look as if v2 had run before.
