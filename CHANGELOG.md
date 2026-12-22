@@ -15,49 +15,36 @@ each one.
 ## 0.4.5 — 2026-12-22
 
 ### Added
-- **Paid plugins unlock through a licence the hub keeps up to date.** SkinForge and TerrainForge are one build with
-  two tiers: without a licence they run as *Lite*, with one as *Full*. The plugin reads a signed licence file that the
-  hub fetches for your account and keeps in `%LOCALAPPDATA%\AutomationForge\licence.json`. The hub gets it when you
-  sign in, once a day while it runs in the tray, when you press **Refresh**, and as soon as it sees a purchase on your
-  account. It stays valid for 30 days offline. Signing out removes it.
-- **Lite installs for free.** Signed in, a paid plugin with a free tier shows **Install Lite**, with **Buy Full** beside
-  it. Installing its set, or a plugin that needs it, installs it as Lite with the rest. When you buy it, the copy you
-  have becomes Full with no reinstall.
-- **Each paid plugin says where its licence stands**, under its status: *Licensed · bought 20 Nov 2026*, *Licensed ·
-  gifted …*, *Not licensed: this runs as Lite*, or *Offline, 5 days left* when the hub has not reached Kovati for a
-  while.
-- **`forge licence`** shows the licence on this computer, **`forge licence refresh`** fetches it now (`--json` for
-  scripts; exit 0 when a current licence is on disk), and **`forge licence path`** prints where it is. `forge login`
-  fetches it and `forge logout` removes it. A paid plugin runs `forge licence refresh` by itself when the hub is not
-  running. `forge install` installs a paid plugin's Lite tier too.
+- **TerrainForge and SkinForge install free as Lite.** Signed in, a paid plugin with a free tier shows **Install Lite**,
+  with **Buy Full** beside it. A set, or a plugin that needs it, installs it as Lite with the rest. When you buy it, the
+  copy you have becomes Full with no reinstall. TerrainForge added free during its preview counts as Lite until you buy it.
+- **The hub keeps your licence up to date.** Full runs on a signed licence the hub fetches for your account: when you
+  sign in, once a day while it runs in the tray, on **Refresh**, and when it sees a purchase. It works for 30 days
+  offline. Signing out removes it.
+- **A paid plugin you bought, or one with a free tier, says where its licence stands**, for example *Licensed · bought
+  20 Nov 2026* or *Not licensed: this runs as Lite*. If a tool you bought still says Lite, press **Restore licence** on
+  its row, signed in to the account you bought with. It runs as Full within a minute.
+- **`forge licence`** shows the licence on this computer and **`forge licence refresh`** fetches it now. `forge install`
+  installs the Lite tier too.
 
 ### Fixed
-- **Installing into an engine that needs administrator rights works again.** The elevated helper did not use your
-  sign-in, so every install into an engine under `Program Files` stopped with *"Sign in to install"*.
-- **A plugin row fits the smallest window.** When its buttons do not fit beside the name (Remove, What's new and Update,
-  or Buy Full and Install Lite), they move to a line of their own instead of pushing the name out of the row and the
-  last button past the window's edge.
-- **The hub opens on an Unreal Engine it has plugins for.** With a newer engine installed than the plugins are built
-  for, the hub opened on that engine and every plugin read *not released*. It now opens on the newest engine that has
-  builds, and on any other engine a plugin says which one it is available for. The engine you pick yourself stays.
-- **A new account that has not confirmed its email is told so.** New accounts made with email and password now
-  confirm their address before they can be used. The hub and `forge` say *Confirm your email first* with what to do,
-  where an older hub shows *403 (Forbidden)*, and a bar at the top of the window says it with a button to the account
-  site. Once you have opened the link, press **I have confirmed** and you are in, with no need to sign out. Accounts you already have, and Google and GitHub sign-ins, are not asked.
+- **Installing into an engine that needs administrator rights works again.** Every install into an engine under
+  `Program Files` stopped with *"Sign in to install"*.
+- **The hub opens on an Unreal Engine it has plugins for.** With UE 5.9 installed beside 5.8, it opened on 5.9 and every
+  plugin read *not released*. The hub and `forge` now use the newest engine that has builds, and on any other engine a
+  plugin says which one it is available for. An engine you pick yourself stays selected until you quit the hub.
+- **A plugin row fits the smallest window.** Its buttons move to a line of their own when they do not fit beside the name.
+- **If your account has to confirm its email first, the hub says so.** Kovati may require it of a new account made with
+  email and password. A bar at the top of the window has a button to the account site. Once you have opened the link,
+  press **I have confirmed**. Google and GitHub sign-ins do not have to.
 
 ### Changed
-- **The hub reads what your account holds from the account service**, in one request, where it read the database and
-  then asked the service as well. It shows what the website shows.
-
-### If a tool you bought still says Lite
-Open the hub and press **Refresh** (or **Check for updates now** in the tray menu, or **Restore licence** on the
-plugin's row). The hub asks Kovati for your licence at once, and the plugin sees it within a minute and runs as
-Full, with no reinstall. Make sure the hub is signed in to the account you bought with.
+- **The hub reads what your account holds from the account service**, so it shows what the website shows.
 
 ### Compatibility
-- A paid plugin without a free tier works exactly as before: **Buy** on the web, then **Install**.
-- The new Kovati Hub beta keeps the same licence file and the same sign-in. Both can be installed side by side; whichever
-  runs refreshes the licence for both.
+- A paid plugin without a free tier works as before: **Buy** on the web, then **Install**.
+- The Kovati Hub beta uses the same sign-in and licence, and both can be installed side by side. Quit one before you sign
+  out in the other.
 
 ## 0.4.4 — 2026-11-01
 

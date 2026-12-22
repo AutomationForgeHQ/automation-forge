@@ -6,15 +6,19 @@ or which project it's in.
 
 | | Source | Cost | Where you get it |
 |---|---|---|---|
-| **Open** | Public, mirrored to this organisation on every release | Free | Here, and packaged on [Fab](https://www.fab.com) |
-| **Fab** | Stays in the private monorepo | Free | Packaged on Fab, or through [the account app](https://app.kovati.dev) |
-| **Paid** | Stays in the private monorepo | Paid | The account app, and Fab where listed |
+| **Open** | Public, mirrored to this organisation on every release | Free | The hub, or its source here |
+| **Fab** | Stays in the private monorepo | Free | The hub |
+| **Paid** | Stays in the private monorepo | Paid | Bought in [the account app](https://app.kovati.dev), installed by the hub |
+
+"Fab" is the name of a tier, free with closed source. None of our plugins is on
+the Fab marketplace today.
 
 Rule of thumb, from the [manifesto](MANIFESTO.md): **if it runs on your own
 machine and costs us nothing to operate, it stays open and useful on its
 own.** Paid value begins only where we operate something on your behalf —
 today that's chiefly the production-grade plugins (Performance Forge, the
-fitted-garment pipeline, TerrainForge); tomorrow it's the shared workspace the whitepaper
+fitted-garment pipeline, SpeechForge DeepL, TerrainForge, SkinForge and
+MotionForge Quality); tomorrow it's the shared workspace the whitepaper
 calls Kovati Pro. Fab-only plugins sit in between: free to use, but their
 implementation is closed — usually because they wrap a provider's own SDK
 or container image, or because they were written from the start as a paid
@@ -22,7 +26,9 @@ plugin's neighbour rather than extracted from an open core.
 
 Whichever tier a plugin is, it goes through the same door: **nothing
 installs without an account.** A free plugin is added with one click; a
-paid one is bought once. See [GETTING-STARTED.md](GETTING-STARTED.md) and
+paid one is bought once. Two paid plugins, TerrainForge and SkinForge, also
+have a free tier in the same build: without a licence they run as **Lite**, with
+one as **Full**. See [GETTING-STARTED.md](GETTING-STARTED.md) and
 [ACCOUNTS.md](ACCOUNTS.md).
 
 ## Who's behind it
@@ -60,7 +66,8 @@ to link to.
 | MotionForge | core | Open | [MotionForge](https://github.com/AutomationForgeHQ/MotionForge) |
 | MotionForgeUthana | provider | Open | [MotionForgeUthana](https://github.com/AutomationForgeHQ/MotionForgeUthana) |
 | MotionForgeKimodo | provider | Fab | — |
-| MotionForgeQuality | add-on | Fab | — |
+| MotionForgeMeshy | provider | Fab | — |
+| MotionForgeQuality | add-on | **Paid** | — |
 | MotionForgeToolset | toolset | Open | [MotionForgeToolset](https://github.com/AutomationForgeHQ/MotionForgeToolset) |
 | MotionForgeKimodoToolset | toolset | Open | [MotionForgeKimodoToolset](https://github.com/AutomationForgeHQ/MotionForgeKimodoToolset) |
 | MotionForgeQualityToolset | toolset | Open | [MotionForgeQualityToolset](https://github.com/AutomationForgeHQ/MotionForgeQualityToolset) |
@@ -99,12 +106,18 @@ to link to.
 | MeshForgeCloud | provider | Fab | — |
 | MeshForgeTrellis | provider | Fab | — |
 | MeshForgeGarment | post-process | **Paid** | — |
+| MeshForgeGarmentMetaHuman | post-process | **Paid**, comes with MeshForgeGarment | — |
 | MeshForgeToolset | toolset | Open | [MeshForgeToolset](https://github.com/AutomationForgeHQ/MeshForgeToolset) |
 | MeshForgeTrellisToolset | toolset | Open | [MeshForgeTrellisToolset](https://github.com/AutomationForgeHQ/MeshForgeTrellisToolset) |
 | MeshForgeGarmentToolset | toolset | Open | [MeshForgeGarmentToolset](https://github.com/AutomationForgeHQ/MeshForgeGarmentToolset) |
+| MeshForgeGarmentMetaHumanToolset | toolset | Open | [MeshForgeGarmentMetaHumanToolset](https://github.com/AutomationForgeHQ/MeshForgeGarmentMetaHumanToolset) |
 
-`MeshForgeCloud` is one plugin covering two hosted vendors — **Tripo** and
-**Meshy** — registered as separate providers under it, not two plugins.
+`MeshForgeGarmentMetaHuman` is part of the MeshForge Garment purchase. It is a
+separate plugin only because it needs MetaHuman's engine plugins.
+
+`MeshForgeCloud` is one plugin covering three hosted vendors — **Tripo**,
+**Meshy** and **Aholo Lux3D** — registered as separate providers under it, not
+three plugins.
 `MeshForgeTrellis` (Microsoft TRELLIS.2, local and free) was the last plugin
 in the family without a build of any kind; it released on 2026-09-08, so every
 plugin in the register now has one.
@@ -158,12 +171,27 @@ governed by the terms of wherever you obtained it.
 
 | Plugin | Role | Distribution | Repo |
 |---|---|---|---|
-| TerrainForge | core | **Paid** | — |
+| TerrainForge | core | **Paid**, free Lite tier | — |
+| TerrainForgeMaterial | add-on | Fab | — |
 | TerrainForgeToolset | toolset | Open | [TerrainForgeToolset](https://github.com/AutomationForgeHQ/TerrainForgeToolset) |
+| TerrainForgeMaterialToolset | toolset | Open | [TerrainForgeMaterialToolset](https://github.com/AutomationForgeHQ/TerrainForgeMaterialToolset) |
 
 TerrainForge is paid for the same reason as Performance Forge: terrain
-authoring is production-layer work. It is free for now, on purpose, while it
-is in preview. Its toolset is open like every other.
+authoring is production-layer work. The free preview ended with 0.2.0. Without
+a licence it now runs as Lite, free: up to 1009 x 1009 samples over 2 km x 2 km,
+with every node on the CPU. A licence makes the same copy Full. Its toolset is
+open like every other. `TerrainForgeMaterial` is free and needs no TerrainForge
+licence or plugin.
+
+### SkinForge
+
+| Plugin | Role | Distribution | Repo |
+|---|---|---|---|
+| SkinForge | core | **Paid**, free Lite tier | — |
+| SkinForgeToolset | toolset | Open | [SkinForgeToolset](https://github.com/AutomationForgeHQ/SkinForgeToolset) |
+
+Without a licence SkinForge runs as Lite, free: every baked map is at most 2K and
+base colour is not upscaled. A licence makes the same copy Full.
 
 ### Tools
 
@@ -185,8 +213,8 @@ its implementation isn't published. In practice that's almost always one of:
   Audio2Face-3D, Microsoft TRELLIS.2, StableMaterials/MatFuse) where the
   packaged binary plus a public `Runner/` folder is what a customer needs,
   not the glue code.
-- **It's a measurement or add-on pass** (MotionForge Quality) with nothing
-  a project would fork.
+- **It's a small add-on** (TerrainForge Material) with nothing a project would
+  fork.
 - **It was written new**, rather than extracted from an already-open core —
   "cores open, edges Fab." Its two clearest past examples have both since
   moved on: `SpeechForgeDeepL` to Paid (2026-09-08) and
@@ -195,7 +223,9 @@ its implementation isn't published. In practice that's almost always one of:
   Fab for long.
 
 None of that changes the account rule: whether a plugin is open, Fab or
-paid, it still has to be on your account before the hub will install it.
+paid, you sign in before the hub will install it, and it has to be on your
+account. The one exception is the free Lite tier of TerrainForge and SkinForge,
+which any signed-in account can install.
 
 ## Keeping this page current
 

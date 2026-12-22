@@ -78,7 +78,7 @@ Shape, abridged:
 Versions are newest first per engine. `changelog` is what the hub's **What's new** shows: every section
 newer than the installed version, up to the one offered. It is read from the monorepo rather than from
 the releases, so a `paid` plugin has its notes here too. A paid plugin's versions carry `url`, `symbols`
-and `notes` as `null`, because the account app hands out the build after an entitlement check. A `fab` or `paid` plugin's package carries binaries and public headers only; an `open` plugin's carries its source. Until the product domain exists the manifest is served from this repository's raw URL.
+and `notes` as `null`, because the account app hands out the build after an entitlement check. A `fab` or `paid` plugin's package carries binaries and public headers only; an `open` plugin's carries its source. The manifest is served from this repository's raw URL.
 
 ## The hub and the CLI
 
@@ -89,7 +89,12 @@ and `notes` as `null`, because the account app hands out the build after an enti
 [`forge-win-x64.zip`](https://github.com/AutomationForgeHQ/automation-forge/releases/latest/download/forge-win-x64.zip),
 [`SHA256SUMS.txt`](https://github.com/AutomationForgeHQ/automation-forge/releases/latest/download/SHA256SUMS.txt).
 Asset names never carry a version, so those links always point at the newest
-release.
+stable release.
+
+This stable hub still calls itself *Automation Forge* in its window and in
+Windows. The next one, *Kovati Hub*, is in beta: it installs beside this one from
+[kovati.dev/download](https://kovati.dev/download/#beta), and both use the same
+sign-in, licence and installed plugins.
 
 Both share `src/Forge.Core` — manifest, release discovery, engines, installs,
 receipts, project descriptors, settings.
@@ -97,7 +102,8 @@ receipts, project descriptors, settings.
 ```
 forge engines                       the Unreal installations on this machine
 forge list [--engine 5.8]           every set and plugin, with what is installed
-forge install montageforge          a set, or a plugin, dependencies first
+forge install montageforge          a set, or a plugin, dependencies first, into the newest engine with builds
+forge install montageforge --engine 5.8   into that engine
 forge install MotionForge --project C:\Games\MyGame   into a project instead
 forge update                        everything on a target to its latest
 forge uninstall MontageForge
@@ -111,9 +117,10 @@ forge licence refresh [--json]      fetch it now (exit 0 current, 4 not signed i
 forge licence path                  where licence.json is
 ```
 
-Nothing installs without an account. Every plugin is added to one first: a
-free plugin is claimed as it installs, a paid one is bought on the account
-site. Signing in opens that site in the browser; when you say yes there, the
+Nothing installs without an account. A free plugin is added to it as it
+installs; a paid one is bought on the account site. TerrainForge and SkinForge
+also have a free Lite tier, which installs without buying and becomes Full when
+you do, with no reinstall. Signing in opens the account site in the browser; when you say yes there, the
 session is handed to this machine over the loopback and kept under DPAPI — no
 password passes through the desktop.
 Creating an account, signing the hub in, and how it all works:
@@ -137,14 +144,19 @@ at.
 Two tabs and three drawers, added in 0.3.0.
 
 **Plugins** is the catalogue: sets, one action per plugin, engine picker, update
-counts. It relaunches itself headless and elevated for engine installs. **What's
+counts. A paid plugin with a free tier has two until you buy it, **Install Lite**
+and **Buy Full**. A paid plugin you bought, or one with a free tier, says where
+its licence stands. The picker opens on the newest engine the plugins have builds
+for; on any other engine a row says which one it is available for. The hub
+relaunches itself headless and elevated for engine installs. **What's
 new**, beside a plugin's Update button, lists every release since the version you
 have, skipped ones included, with each one's notes, paid plugins too. The notes
 travel in the manifest, read from each plugin's `CHANGELOG.md`, so the window works
 offline from the cached catalogue.
 
-**Runners** is what this machine can run. Today that is a Docker container and a
-GPU rented by the hour, both belonging to MotionForge Kimodo. Docker state and
+**Runners** is what this machine can run. Today those are the Docker containers
+of MotionForge Kimodo, FaceForge ACE and SurfaceForge Local, and for the first
+two a GPU rented by the hour. Docker state and
 container state are read from Docker itself, and Start and Stop act on it — the
 point being that starting a runner is something you do *before* opening an
 editor, or after one has failed to start.

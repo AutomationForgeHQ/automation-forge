@@ -83,9 +83,11 @@ provider — the free local model predicts a body with no fingers, so its
 takes ship with a fixed hand pose; the hosted provider animates fingers.
 
 **Members:** `MotionForge` (core + provider registry), `MotionForgeUthana`
-(hosted provider), `MotionForgeKimodo` (NVIDIA Kimodo in Docker, on your
-own GPU, another machine or a rented one), `MotionForgeQuality` (clip
-measurement), and three toolsets.
+(hosted provider), `MotionForgeMeshy` (hosted provider for Meshy Prime, on your
+own Meshy credits; experimental), `MotionForgeKimodo` (NVIDIA Kimodo in Docker,
+on your own GPU, another machine or a rented one), `MotionForgeQuality` (paid:
+measures a clip and repairs it on the character that wears it), and three
+toolsets.
 
 ---
 
@@ -212,8 +214,8 @@ pivot included — with a matching pipeline that fits a generated garment
 onto a character instead of leaving it as a separate prop.
 
 - Describe a prop, or drop a reference image, and get mesh candidates back
-  from two live hosted providers — **Tripo** and **Meshy** — through one
-  registered account each, both wired up as `MeshForgeCloud`.
+  from three live hosted providers — **Tripo**, **Meshy** and **Aholo Lux3D** —
+  through one registered account each, all wired up as `MeshForgeCloud`.
 - **A definition is a recipe you set up in one choice.** A *Mesh Workflow*
   picks which of the five stages it uses (Concept, References, Mesh, Post,
   Import), the pipeline on each and the post-processing chain with its
@@ -306,9 +308,11 @@ shipped on 2026-09-08, its first release, and stays **experimental**.
 rather than free — see [DISTRIBUTION.md](DISTRIBUTION.md) for why it's
 priced like Performance Forge rather than shipped as a free add-on.
 
-**Members:** `MeshForge` (core), `MeshForgeCloud` (Tripo + Meshy provider),
-`MeshForgeTrellis` (local, free), `MeshForgeGarment` (paid
-garment fitting), three toolsets.
+**Members:** `MeshForge` (core), `MeshForgeCloud` (Tripo, Meshy and Aholo Lux3D
+provider), `MeshForgeTrellis` (local, free), `MeshForgeGarment` (paid garment
+fitting), `MeshForgeGarmentMetaHuman` (comes with MeshForgeGarment: turns one
+wrapped garment into an outfit that fits any body made with the MetaHuman
+sliders; experimental), four toolsets.
 
 ---
 
@@ -322,7 +326,7 @@ candidates, one of which graduates into an Unreal material asset.
 - Provider-neutral and built around local-first generation — the same
   candidate/review/graduate shape as every other set, applied to materials.
 
-**Status:** newest set in the family, editor-only. Treat it as early —
+**Status:** experimental, editor-only. Treat it as early —
 this page will be corrected as it's used on real content.
 
 **Members:** `SurfaceForge` (core), `SurfaceForgeLocal` (StableMaterials /
@@ -355,14 +359,48 @@ lakes and rivers.
   World Partition level, with engine water bodies and Nanite. The largest
   maps import headless, one region at a time.
 
-**Status:** preview — the first release. Paid, and free for now while it is
-in preview. The first landscape material is flat colour per paint layer and
+**Status:** preview. Paid, with a free Lite tier in the same download. Without a
+licence it runs as **Lite**: builds, imports and exports up to 1009 x 1009
+samples over 2 km x 2 km, with every node on the CPU. With one it runs as
+**Full**, with no limits and GPU compute. The free preview ended with 0.2.0. The
+first landscape material is flat colour per paint layer and
 water uses the engine's default look; a build stops if the editor closes.
 The core has no public source; the agent toolset is open, for the same
 reason every toolset is.
 
-**Members:** `TerrainForge` (paid core, with the GPU module and real-world
-data built in), `TerrainForgeToolset`.
+`TerrainForgeMaterial` makes a real landscape material from your own surfaces:
+give each paint layer a material or textures, read the report, apply, and revert
+if you want the old one back. It is free, experimental, works on any landscape
+and needs no TerrainForge licence or plugin.
+
+**Members:** `TerrainForge` (paid core with a free Lite tier, with the GPU module
+and real-world data built in), `TerrainForgeMaterial` (free landscape
+materials), `TerrainForgeToolset`, `TerrainForgeMaterialToolset`.
+
+---
+
+## SkinForge — marks on skin, as layers
+
+**Goal:** scars, tattoos, ports and other marks stamped onto a character's
+skeletal meshes as layers, previewed live, then baked into new copies of the
+mesh's textures and new material instances. The originals are never edited.
+
+- Stamp a mark by clicking on the mesh. Each click is a layer with its own size,
+  turn, tint, opacity and relief.
+- A mark is laid over the surface like a sticker, so it curls round an arm at its
+  true size and runs across UV seams, and from a MetaHuman's face onto its body.
+- See every visible layer over the original materials before you bake.
+- Every bake is a named version and earlier ones stay. Apply and Revert switch a
+  character, its Blueprints and its placed actors between versions.
+- Start from the starter decals, or import your own from a PNG with alpha.
+
+**Status:** experimental, editor-only. Paid, with a free Lite tier in the same
+download. Without a licence it runs as **Lite**: every baked map is at most 2K
+and base colour is not upscaled. With one it runs as **Full**. Marks are not
+written into an editable MetaHuman Character, so they are not part of a
+re-assembly in MetaHuman Creator.
+
+**Members:** `SkinForge` (paid core with a free Lite tier), `SkinForgeToolset`.
 
 ---
 

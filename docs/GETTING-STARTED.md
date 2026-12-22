@@ -36,13 +36,18 @@ CLI show once you're in.
 ## 3. Add a Forge set
 
 In the hub's **Plugins** tab, pick a set — say, MotionForge — and press
-**Add & install**. Free plugins are added to your account and installed in
-the same click; a paid member of a set is named and left out until you buy
-it. The same works from the CLI:
+**Install set**, or **Add & install** on a single plugin. Free plugins are added
+to your account and installed in the same click. TerrainForge and SkinForge are
+paid with a free tier: they install as **Lite**, with **Buy Full** beside them.
+Any other paid member of a set is named and left out until you buy it. The same
+works from the CLI:
 
 ```
 forge install motionforge
 ```
+
+If a newer Unreal Engine is installed beside 5.8, the hub and `forge` use 5.8, the
+one the plugins are built for. Name another engine with `--engine`.
 
 `forge list` shows every set, what's on your account, and what's installed;
 `forge engines` shows which Unreal installations the hub found. The full
@@ -70,7 +75,7 @@ work.
 - [PLUGINS.md](PLUGINS.md) — what each set does and its honest status.
 - [DISTRIBUTION.md](DISTRIBUTION.md) — which plugins are open, Fab or paid.
 - The hub checks for updates every four hours and shows a Windows
-  notification when one's ready; `forge update` does the same from the CLI.
+  notification when one's ready; `forge update` installs them from the CLI.
   **What's new**, beside a plugin's Update button, lists every release since
   the version you have — skipped ones included — before you take it.
 
@@ -78,7 +83,7 @@ work.
 
 Some sets need an API key (a hosted voice or motion provider) or a local
 model runner (a Docker container, or a GPU rented by the hour). The hub's
-**Keys** and **Runners** drawers cover both — keys go straight into the
+**Keys** drawer and **Runners** tab cover both — keys go straight into the
 Windows Credential Manager, and a runner can be started or stopped from
 there before you open the editor. See the root README's [machine
 configuration](../README.md#how-it-knows-any-of-that-configforgemachinejson)
