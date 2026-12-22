@@ -24,7 +24,7 @@ var settings = Settings.Load();
 var entitlements = new FirebaseEntitlements(http);
 var installer = new Installer(http, state, entitlements, line => Console.WriteLine($"  {line}"));
 
-var engineOpt = new Option<string?>("--engine", "-e") { Description = "Engine version (5.8), full version, or path. Default: the newest found." };
+var engineOpt = new Option<string?>("--engine", "-e") { Description = "Engine version (5.8), full version, or path. Default: the newest found that Kovati's tools have builds for." };
 var projectOpt = new Option<string?>("--project", "-p") { Description = "Install into this project's Plugins folder instead of an engine." };
 var channelOpt = new Option<string>("--channel") { Description = "stable or nightly. Default: the channel chosen in settings (see `forge channel`).", DefaultValueFactory = _ => settings.Channel };
 var offlineOpt = new Option<bool>("--offline") { Description = "Use the cached manifest only." };
@@ -148,9 +148,9 @@ list.Options.Add(engineOpt); list.Options.Add(projectOpt); list.Options.Add(chan
 list.SetAction(async (parse, ct) =>
 {
     var (manifest, fromCache) = await manifestClient.GetAsync(parse.GetValue(offlineOpt), ct);
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
-    var engineVersion = target.version;
     var channel = parse.GetValue(channelOpt)!;
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
+    var engineVersion = target.version;
     var owned = await OwnedOrEmptyAsync(ct);
     Console.WriteLine($"manifest {manifest.GeneratedAt}{(fromCache ? " (cached)" : "")} · target {target.target.Label} · channel {channel}"
                       + (entitlements.IsSignedIn ? $" · account {entitlements.AccountLabel}" : " · not signed in (forge login)"));
@@ -163,8 +163,8 @@ list.SetAction(async (parse, ct) =>
             var p = manifest.Plugin(id); if (p is null) continue;
             var latest = p.Latest(engineVersion, channel);
             var installed = state.Find(target.target, p.Id);
-            var status = installed is null ? "" : installed.Version == latest?.Version ? "installed" : $"installed {installed.Version}, update available";
-            var avail = latest is null ? "no release yet" : latest.Version;
+            var status = installed is null ? "" : latest is null ? $"installed {installed.Version}" : installed.Version == latest.Version ? "installed" : $"installed {installed.Version}, update available";
+            var avail = EngineChoice.ListColumn(p, engineVersion, channel);
             var standing = owned.Contains(p.Id) ? "yours" : p.IsPaid ? "paid" : "free";
             Console.WriteLine($"  {p.Id,-28} {p.Role,-9} {standing,-6} {avail,-16} {status}");
         }
@@ -193,10 +193,10 @@ install.SetAction(async (parse, ct) =>
     if ((parse.GetValue(whatArg) ?? []).Length == 0) { Console.Error.WriteLine("Name plugins or sets to install, or a track with --track."); return 2; }
 
     var (manifest, _) = await manifestClient.GetAsync(parse.GetValue(offlineOpt), ct);
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
+    var channel = parse.GetValue(channelOpt)!;
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
     // A GUID association is a source build, resolved through the registry: never a version (before beta.3 it was).
     var engineVersion = target.version;
-    var channel = parse.GetValue(channelOpt)!;
     if (!GuardProject(target.target, parse.GetValue(yesOpt))) return 6;
 
     var wanted = new List<PluginInfo>();
@@ -232,8 +232,10 @@ install.SetAction(async (parse, ct) =>
     var installed = state.On(target.target).GroupBy(i => i.Plugin, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Version, StringComparer.OrdinalIgnoreCase);
     // Without receipts: a paid plugin with no free tier installs only when the account holds it, as before.
     var access = await AccessInputsAsync(manifest, engineVersion, channel, target.target.Kind, owned, parse.GetValue(offlineOpt), ct);
-    var unbought = order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NotOwned).Select(p => p.Id).ToList();
-    var belowFloor = order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NeedsLicence && !installed.ContainsKey(p.Id)).ToList();
+    // A plugin with no build for this engine is not a matter of buying: the loop below says which engine it is built for.
+    var needsBuying = order.Where(p => FreeTiers.NeedsBuying(p, access)).ToList();
+    var unbought = needsBuying.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NotOwned).Select(p => p.Id).ToList();
+    var belowFloor = needsBuying.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NeedsLicence && !installed.ContainsKey(p.Id)).ToList();
     foreach (var p in belowFloor)
         Console.Error.WriteLine($"  {FreeTiers.NeedsLicenceLine(p.Id, p.Latest(engineVersion, channel)?.Version, FreeTiers.TierOf(p.Id, access), FreeTiers.FloorOf(p.Id, access))} Buy it at {CloudConfig.PluginsUrl}");
     if (unbought.Count > 0)
@@ -260,7 +262,13 @@ install.SetAction(async (parse, ct) =>
     {
         // The build this account may have: the newest, or a free tier's newest free-tier build.
         var version = FreeTiers.BuildFor(p, access) ?? (installed.ContainsKey(p.Id) ? null : p.Latest(engineVersion, channel));
-        if (version is null) { Console.WriteLine($"  skipped: {p.Id} has no {channel} release for UE {engineVersion}{(installed.ContainsKey(p.Id) ? " that this account may install" : "")}"); continue; }
+        if (version is null)
+        {
+            Console.WriteLine(p.Latest(engineVersion, channel) is null
+                ? $"  {EngineChoice.SkippedLine(p, engineVersion, channel)}"
+                : $"  skipped: {p.Id} has no {channel} release for UE {engineVersion} that this account may install");
+            continue;
+        }
         try
         {
             var lastPct = -1;
@@ -318,8 +326,8 @@ update.Options.Add(engineOpt); update.Options.Add(projectOpt); update.Options.Ad
 update.SetAction(async (parse, ct) =>
 {
     var (manifest, _) = await manifestClient.GetAsync(parse.GetValue(offlineOpt), ct);
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
     var channel = parse.GetValue(channelOpt)!;
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
     if (!GuardProject(target.target, parse.GetValue(yesOpt))) return 6;
     var pending = new List<(PluginInfo p, VersionInfo v)>();
     var pins = HubState.Load().Pins;
@@ -360,9 +368,10 @@ root.Subcommands.Add(update);
 var uninstallArg = new Argument<string[]>("plugins") { Description = "Plugin ids to remove." };
 var uninstall = new Command("uninstall", "Remove installed plugins from a target.");
 uninstall.Arguments.Add(uninstallArg); uninstall.Options.Add(engineOpt); uninstall.Options.Add(projectOpt); uninstall.Options.Add(yesOpt);
-uninstall.SetAction(parse =>
+uninstall.SetAction(async (parse, ct) =>
 {
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
+    // The same engine install and update choose.
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), await CachedManifestAsync(ct), settings.Channel);
     if (!GuardProject(target.target, parse.GetValue(yesOpt))) return 6;
     if (!Installer.IsWritable(target.target.Root) && !parse.GetValue(noElevate) && !Elevation.IsElevated())
     {
@@ -382,9 +391,9 @@ root.Subcommands.Add(uninstall);
 // do the same on the way, so this is for an engine where nothing else is about to change.
 var migrate = new Command("migrate", "Move plugins an older hub installed into an engine to the engine's Marketplace folder.");
 migrate.Options.Add(engineOpt);
-migrate.SetAction(parse =>
+migrate.SetAction(async (parse, ct) =>
 {
-    var target = ResolveTarget(parse.GetValue(engineOpt), null);
+    var target = ResolveTarget(parse.GetValue(engineOpt), null, await CachedManifestAsync(ct), settings.Channel);
     if (target.target.LegacyRoot is null || !Directory.Exists(target.target.LegacyRoot))
     {
         Console.WriteLine($"Nothing to move: {target.target.Label} has no {Paths.PluginFolder} folder outside Marketplace.");
@@ -493,10 +502,7 @@ licenceCmd.SetAction(async (parse, ct) =>
 {
     var snap = LicenceFor().Snapshot();
     // The paid tools in the cached list of tools (never the network), and whatever the licence lists.
-    Manifest? cached = null;
-    try { (cached, _) = await manifestClient.GetAsync(offline: true, ct); }
-    catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or InvalidDataException or IOException or System.Text.Json.JsonException) { }
-    var products = LicenceProducts(snap, cached);
+    var products = LicenceProducts(snap, await CachedManifestAsync(ct));
     if (parse.GetValue(licenceJsonOpt))
     {
         Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(LicenceJson(snap, products), new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
@@ -634,10 +640,10 @@ async Task<int> InstallTrackAsync(ParseResult parse, string trackName, Cancellat
     var channel = parse.GetValue(channelOpt)!;
 
     InstallTarget? target = null;
-    string engineVersion = "5.8";
+    string engineVersion = manifest.EnginesWithBuilds(channel).FirstOrDefault() ?? "5.8";
     try
     {
-        var resolved = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
+        var resolved = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
         target = resolved.target;
         engineVersion = resolved.version;
     }
@@ -858,8 +864,9 @@ async Task<IReadOnlySet<string>> OwnedOrEmptyAsync(CancellationToken ct)
 
 // The target, its engine when it is on this machine, and the engine version builds are chosen for. A project's
 // version comes from its EngineAssociation: "5.8" as it is, a source build's GUID through the registry (never as
-// a version), or --engine when that is given.
-static (InstallTarget target, EngineInstall? engine, string version) ResolveTarget(string? engineSpec, string? project)
+// a version), or --engine when that is given. With neither, the newest engine the manifest has builds for: the one
+// Kovati Hub's window opens on; a line says so when a newer one was passed over.
+static (InstallTarget target, EngineInstall? engine, string version) ResolveTarget(string? engineSpec, string? project, Manifest? manifest, string channel)
 {
     if (!string.IsNullOrEmpty(project))
     {
@@ -875,7 +882,20 @@ static (InstallTarget target, EngineInstall? engine, string version) ResolveTarg
         if (version is null) throw new InvalidOperationException(problem);
         return (t, all.FirstOrDefault(e => e.Version == version), version);
     }
-    var engine = EngineLocator.Resolve(engineSpec)
-                 ?? throw new InvalidOperationException(engineSpec is null ? "No Unreal Engine installation found." : $"No engine matches '{engineSpec}'. Run `forge engines`.");
+    if (string.IsNullOrWhiteSpace(engineSpec))
+    {
+        var (best, note) = EngineChoice.ForCommandLine(EngineLocator.Find(), manifest, channel);
+        if (best is null) throw new InvalidOperationException("No Unreal Engine installation found.");
+        if (note is not null) Console.Error.WriteLine($"  {note}");
+        return (InstallTarget.Engine(best), best, best.Version);
+    }
+    var engine = EngineLocator.Resolve(engineSpec) ?? throw new InvalidOperationException($"No engine matches '{engineSpec}'. Run `forge engines`.");
     return (InstallTarget.Engine(engine), engine, engine.Version);
+}
+
+// The list of tools kept on this machine, never the network; null when there is none.
+async Task<Manifest?> CachedManifestAsync(CancellationToken ct)
+{
+    try { return (await manifestClient.GetAsync(offline: true, ct)).manifest; }
+    catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or InvalidDataException or IOException or System.Text.Json.JsonException) { return null; }
 }
