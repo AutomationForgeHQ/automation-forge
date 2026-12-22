@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T20:27:04Z",
+  "generatedAt": "2026-12-22T20:42:04Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -3925,6 +3925,18 @@
       "source": "https://github.com/AutomationForgeHQ/TerrainForgeMaterialToolset",
       "versions": [
         {
+          "version": "0.0.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgematerialtoolset-v0.0.2/TerrainForgeMaterialToolset-0.0.2-UE5.8-Win64.zip",
+          "size": 152035,
+          "sha256": "33f5d4e74b95987d544c146ccec98d5e4b9c9f76fb939c13079337f0cdcafb0c",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgematerialtoolset-v0.0.2/TerrainForgeMaterialToolset-0.0.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-22T20:34:51Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/terrainforgematerialtoolset-v0.0.2"
+        },
+        {
           "version": "0.0.1",
           "engine": "5.8",
           "platform": "Win64",
@@ -3960,6 +3972,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/TerrainForgeToolset",
       "versions": [
+        {
+          "version": "0.1.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgetoolset-v0.1.2/TerrainForgeToolset-0.1.2-UE5.8-Win64.zip",
+          "size": 231858,
+          "sha256": "4822e2a6043bd3cedd68f82c22a6c38b0bb940ff52cbc6730b9ce24c9125fbd7",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgetoolset-v0.1.2/TerrainForgeToolset-0.1.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-22T20:41:16Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/terrainforgetoolset-v0.1.2"
+        },
         {
           "version": "0.1.1",
           "engine": "5.8",
