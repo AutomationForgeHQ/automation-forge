@@ -43,11 +43,11 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
 
     public void SignIn(StoredAccount account)
     {
+        AuthState.Save(account); // first: a sign-in that could not be kept is not one
         _account = account;
         _owned = null;
         _licensed = null; _licensedRead = false;
         _auth.Forget();
-        AuthState.Save(account);
         // A licence left by another account is never shown as this one's.
         new Licence.LicenceStore().DiscardIfNotFor(account.Uid);
     }
@@ -72,26 +72,36 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
     /// <summary>Forget what was read about ownership; the next question asks again.</summary>
     public void Invalidate() { _owned = null; _licensed = null; _licensedRead = false; }
 
-    /// <summary>Ask Firebase who this session is now — name, photo, providers — and remember it. Null when signed out or unreachable.</summary>
+    /// <summary>
+    /// The session an answer was asked for is still the one signed in. A person can sign out, or sign in as somebody else,
+    /// while a request is under way; its answer then belongs to nobody here.
+    /// </summary>
+    private bool IsCurrent(StoredAccount asked) => _account is { } now && now.Uid == asked.Uid && now.RefreshToken == asked.RefreshToken;
+
+    /// <summary>
+    /// Ask Firebase who this session is now — name, photo, providers — and remember it. What was remembered when it cannot
+    /// be reached; null when signed out, also when that happened while it was asked.
+    /// </summary>
     public async Task<StoredAccount?> RefreshProfileAsync(CancellationToken ct = default)
     {
-        if (_account is null) return null;
+        if (_account is not { } account) return null;
         try
         {
-            var token = await _auth.IdTokenAsync(_account.RefreshToken, ct);
+            var token = await _auth.IdTokenAsync(account.RefreshToken, ct);
             var info = await _auth.LookupAsync(token, ct);
-            if (info is null) return _account;
-            _account = _account with
+            if (info is null || !IsCurrent(account)) return _account;
+            _account = account with
             {
-                Email = info.Email.Length > 0 ? info.Email : _account.Email,
-                DisplayName = info.DisplayName ?? _account.DisplayName,
-                PhotoUrl = info.PhotoUrl ?? _account.PhotoUrl,
+                Email = info.Email.Length > 0 ? info.Email : account.Email,
+                DisplayName = info.DisplayName ?? account.DisplayName,
+                PhotoUrl = info.PhotoUrl ?? account.PhotoUrl,
                 Providers = info.Providers.ToList(),
             };
-            AuthState.Save(_account);
+            try { AuthState.Save(_account); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // the stored one still signs in; the next look saves it
             return _account;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or EntitlementException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or EntitlementException or JsonException)
         {
             return _account; // offline, or a session that no longer refreshes: what we remembered stands, and the next real call says why
         }
@@ -100,18 +110,26 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
     /// <summary>
     /// Plugin ids on this account, from GET {api}/me. Empty when signed out or nothing is recorded. The account API
     /// answers, not the database, so the Hub is told the same thing as the website: an account that still has to
-    /// confirm its email gets that refusal here (code email-verification-required), in words.
+    /// confirm its email gets that refusal here (code email-verification-required), in words. An answer that comes after
+    /// that account signed out is returned and not kept.
     /// </summary>
     public async Task<IReadOnlySet<string>> OwnedAsync(CancellationToken ct = default)
     {
         if (_owned is not null) return _owned;
         var owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (_account is null) return owned;
+        if (_account is not { } account) return owned;
 
         var text = await CallAsync<string>("me", HttpMethod.Get, null, ct);
-        foreach (var id in ParseOwned(text)) owned.Add(id);
+        IReadOnlySet<string>? licensed;
+        try
+        {
+            foreach (var id in ParseOwned(text)) owned.Add(id);
+            licensed = ParseLicensed(text);
+        }
+        catch (JsonException) { throw new EntitlementException(UnreadableMessage, "unreadable"); }
+        if (!IsCurrent(account)) return owned;
         // The same answer carries `licensed`, so the two never disagree and the account is asked once.
-        _licensed = ParseLicensed(text);
+        _licensed = licensed;
         _licensedRead = true;
         return _owned = owned;
     }
@@ -237,9 +255,11 @@ public sealed class FirebaseEntitlements : IEntitlementProvider
             }
             if (typeof(T) == typeof(string)) return (T)(object)text;
             try { return JsonSerializer.Deserialize<T>(text, Json) ?? throw new EntitlementException("The account service answered with nothing.", "empty"); }
-            catch (JsonException) { throw new EntitlementException("The account service answered with something this version cannot read.", "unreadable"); }
+            catch (JsonException) { throw new EntitlementException(UnreadableMessage, "unreadable"); }
         }
     }
+
+    private const string UnreadableMessage = "The account service answered with something this version cannot read.";
 
     /// <summary>The account API's code for a new email-and-password account whose address is not confirmed yet.</summary>
     public const string EmailVerificationRequired = "email-verification-required";

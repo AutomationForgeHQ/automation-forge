@@ -98,6 +98,13 @@ public static class FreeTiers
     /// </summary>
     public static bool Bought(IReadOnlySet<string>? before, IReadOnlySet<string> now) => before is not null && now.Any(id => !before.Contains(id));
 
+    /// <summary>
+    /// What the account holds licensed and the licence on this computer does not list: bought while Kovati Hub was closed,
+    /// so there was no read before to compare with. Empty without a licence for this account (the normal check fetches one).
+    /// </summary>
+    public static IReadOnlyList<string> MissingFromLicence(IReadOnlySet<string>? licensed, Licence.LicencePayload? licence) =>
+        licensed is null || licence is null ? [] : licensed.Where(id => licence.Product(id) is null).ToList();
+
     /// <summary>"lite", "trial", or null: the offer's free tier.</summary>
     public static string? TierOf(string id, PlanInputs inputs) => inputs.Offers?.Plugin(id)?.FreeTier;
 

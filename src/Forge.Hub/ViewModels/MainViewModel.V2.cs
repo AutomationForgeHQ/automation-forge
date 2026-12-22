@@ -321,6 +321,7 @@ public partial class MainViewModel
         if (Target is null) return;
         HubState.RecordTrack(track, Target.Root, plan.Capabilities, selection.Engines);
         HubState.LastTarget = Target.Root;
+        _opening.Settle(); // remembered, so it is a choice now
         TrySaveState();
     }
 
@@ -438,7 +439,7 @@ public partial class MainViewModel
             return true;
         }
         catch (OperationCanceledException) { return false; }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Net.Sockets.SocketException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Net.Sockets.SocketException)
         {
             Say($"Could not sign in: {ex.Message}");
             return false;

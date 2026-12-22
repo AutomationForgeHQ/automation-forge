@@ -343,7 +343,7 @@ update.SetAction(async (parse, ct) =>
         }
         pending.Add((p, latest));
     }
-    if (pending.Count == 0) { Console.WriteLine("Everything is current."); return 0; }
+    if (pending.Count == 0) { Console.WriteLine($"Everything on {target.target.Label} is current."); return 0; }
     if (!entitlements.IsSignedIn) { Console.Error.WriteLine($"  {AnonymousEntitlements.SignInMessage}  (forge login)"); return 4; }
     if (!Installer.IsWritable(target.target.Root) && !parse.GetValue(noElevate) && !Elevation.IsElevated())
     {
@@ -380,7 +380,7 @@ uninstall.SetAction(async (parse, ct) =>
         return code.Value;
     }
     foreach (var id in parse.GetValue(uninstallArg) ?? [])
-        if (!installer.Uninstall(target.target, id)) Console.WriteLine($"  not installed: {id}");
+        if (!installer.Uninstall(target.target, id)) Console.WriteLine($"  {EngineChoice.NotInstalledLine(id, target.target, state.Items)}");
     return 0;
 });
 root.Subcommands.Add(uninstall);

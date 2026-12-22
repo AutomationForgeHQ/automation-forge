@@ -1,5 +1,6 @@
 using Forge.Core.Catalogue;
 using Forge.Core.Engines;
+using Forge.Core.Installs;
 using Forge.Core.Manifest;
 using Xunit;
 
@@ -101,6 +102,23 @@ public class EngineChoiceTests
         Assert.True(opening.Settled);
     }
 
+    [Fact]
+    public void Changing_the_channel_moves_only_an_engine_the_Hub_chose_itself()
+    {
+        var m = Manifest(Build("5.8"), Build("5.9", "nightly"));
+        var own = new OpeningEngine();
+        Assert.Null(own.Choose([Ue59, Ue58], m, "nightly", Ue59)); // opened on 5.9 for its nightly build
+        Assert.Equal(Ue58, own.ChooseForChannel([Ue59, Ue58], m, "stable", Ue59));
+        Assert.Null(own.ChooseForChannel([Ue59, Ue58], m, "stable", Ue58)); // has builds: stays
+        Assert.Null(own.ChooseForChannel([Ue59], m, "stable", Ue59));       // nothing better here
+        Assert.Null(own.ChooseForChannel([Ue59, Ue57], m, "stable", Ue57)); // nor is an engine without builds
+
+        own.Changed(); // from now on it is a person's choice
+        Assert.Null(own.ChooseForChannel([Ue59, Ue58], m, "stable", Ue59));
+
+        Assert.Null(new OpeningEngine().ChooseForChannel([Ue59, Ue58], m, "stable", Ue59)); // still opening: Choose does it
+    }
+
     // ── the command line ─────────────────────────────────────────────────
 
     [Fact]
@@ -114,6 +132,17 @@ public class EngineChoiceTests
         Assert.Equal((Ue59, null), EngineChoice.ForCommandLine([Ue59, Ue57], Manifest(Build("5.8")), "stable")); // no builds for either
         Assert.Equal((Ue59, null), EngineChoice.ForCommandLine([Ue59, Ue58], null, "stable"));                   // no list of tools on disk
         Assert.Equal((null, null), EngineChoice.ForCommandLine([], Manifest(Build("5.8")), "stable"));
+    }
+
+    [Fact]
+    public void Uninstall_names_the_engine_it_looked_at_and_the_one_that_has_the_plugin()
+    {
+        var on58 = InstallTarget.Engine(Ue58);
+        InstalledPlugin At(EngineInstall e, string kind = "engine") => new() { Plugin = "MotionForge", Engine = e.Version, TargetKind = kind, TargetRoot = kind == "engine" ? e.PluginRoot : @"C:\P\Plugins\AutomationForge" };
+        Assert.Equal("not installed in UE 5.8.4: motionforge; it is installed in UE 5.9 (use --engine 5.9)", EngineChoice.NotInstalledLine("motionforge", on58, [At(Ue59)]));
+        Assert.Equal("not installed in UE 5.8.4: MotionForge", EngineChoice.NotInstalledLine("MotionForge", on58, []));
+        Assert.Equal("not installed in UE 5.8.4: SkinForge", EngineChoice.NotInstalledLine("SkinForge", on58, [At(Ue59), At(Ue58)]));
+        Assert.Equal("not installed in UE 5.8.4: MotionForge", EngineChoice.NotInstalledLine("MotionForge", on58, [At(Ue58, "project")]));
     }
 
     // ── what is said ─────────────────────────────────────────────────────

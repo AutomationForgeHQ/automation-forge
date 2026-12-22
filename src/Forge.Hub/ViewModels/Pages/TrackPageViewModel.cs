@@ -16,7 +16,10 @@ public enum PanelMode { Ready, SigningIn, Installing, Done, Checklist }
 public sealed partial class TrackPageViewModel : PageViewModel
 {
     private TrackSelection _selection = new([], new Dictionary<string, IReadOnlyCollection<string>>());
-    private bool _selectionSet;
+    /// <summary>The target the ticks were worked out for; null until they were. What can be installed differs per engine.</summary>
+    private string? _selectionFor;
+    /// <summary>The person ticked something here: their ticks stay when the target changes.</summary>
+    private bool _ticked;
     private TrackPlan? _plan;
     /// <summary>The plan as it stands, for the screenshot harness.</summary>
     internal TrackPlan? CurrentPlan => _plan;
@@ -295,10 +298,11 @@ public sealed partial class TrackPageViewModel : PageViewModel
         AgentsOn = Hub.HubState.AgentsOn;
         _refreshing = false;
 
-        if (inputs is not null && !_selectionSet)
+        // Again for another target, so a page opened on an engine without builds is not left with nothing ticked.
+        if (inputs is not null && (_selectionFor is null || !_ticked && !RowsLocked && !string.Equals(_selectionFor, Hub.TargetRoot, StringComparison.OrdinalIgnoreCase)))
         {
             _selection = RememberedOrDefault(inputs);
-            _selectionSet = true;
+            _selectionFor = Hub.TargetRoot;
         }
 
         Rows.Clear();
@@ -351,6 +355,7 @@ public sealed partial class TrackPageViewModel : PageViewModel
     internal void SetTicked(string capability, bool on)
     {
         if (_selection.HasCapability(capability) == on) return;
+        _ticked = true;
         _selection = _selection.With(capability, on);
         Recompute();
     }
@@ -358,6 +363,7 @@ public sealed partial class TrackPageViewModel : PageViewModel
     internal void SetEngineTicked(string capability, string engine, bool on)
     {
         if (_selection.HasEngine(capability, engine) == on) return;
+        _ticked = true;
         _selection = _selection.WithEngine(capability, engine, on);
         Recompute();
     }

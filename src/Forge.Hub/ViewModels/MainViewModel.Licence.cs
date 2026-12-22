@@ -30,7 +30,8 @@ public partial class MainViewModel
     {
         var service = new LicenceService(_http,
             () => _previewSignedIn ? (_previewUid is { } uid ? new StoredAccount(uid, AccountEmail, "") : null) : _entitlements.Account,
-            (_, ct) => _entitlements.IdTokenAsync(ct));
+            (_, ct) => _entitlements.IdTokenAsync(ct),
+            signInStored: () => !_previewSignedIn && AuthState.Exists);
         service.Changed += () => Dispatcher.UIThread.Post(LicenceChanged);
         return service;
     }

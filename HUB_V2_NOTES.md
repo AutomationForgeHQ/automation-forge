@@ -266,8 +266,8 @@ window opened on the newer one and there was nothing to install.
 - **Offline, a bought tool stays Full** (`FreeTiers.LicensedNow`). When Kovati cannot be reached, what the licence on
   this computer lists counts, in the window and in `forge`. It could show Lite, with Buy Full beside it.
 - **A purchase is seen at once** (`LoadOwnedAsync`, `FreeTiers.PaidHeld` and `Bought`). A paid tool on the account that
-  was not there at the last read fetches the licence, so the page and the plugin agree. Not on the first read, nor on
-  the first one after a failed read.
+  was not there at the last read fetches the licence, so the page and the plugin agree. A first read has nothing to
+  compare with; there the licence on this computer is compared instead (below).
 - **Asked for, always fetched.** The tray's Check for updates now and Settings' Check now fetch the licence whatever its
   age. The 15-minute check keeps the 20-hour rule.
 - **When the licence line shows** (`FreeTiers.ShowsLicenceLine`). Not for a tool that is not installed when every build
@@ -320,21 +320,45 @@ refused, and it shows "Response status code does not indicate success: 403 (Forb
 downloads show the API's sentence. Nothing installs, which is the rule; only the wording is poor. Every other account
 is untouched. Ship the website and its rules first, then this beta, then switch the rule on.
 
+### Signing out while something loads, and the shared sign-in file
+
+- **An answer for an account that is no longer signed in is dropped** (`FirebaseEntitlements.IsCurrent`,
+  `LicenceService.IsCurrent`, `MainViewModel.LoadOwnedAsync`). Signing out during the profile lookup ended the Hub with
+  a NullReferenceException; during `GET me` it left the old account's tools, or the email bar, on a signed-out window. An
+  ID token is kept with the session it was asked for, so the next account never uses the one before.
+- **`account.bin` is written whole and read again for a moment when it is busy** (`AuthState`). A licence is removed
+  only when there is no sign-in on this computer, never because the file could not be read (`AuthState.Exists`).
+  Hub 0.4.5 still writes the file in place and still removes the licence in that case.
+- **"I have confirmed" says "Email confirmed" only when the account answered** (`AccountReads`). Offline or 5xx: "Could
+  not reach Kovati. Try again in a moment.", and the bar stays.
+- **Bought while the Hub was closed** (`FreeTiers.MissingFromLicence`). A tool the account holds licensed and the licence
+  here does not list fetches the licence, once per run for each tool.
+- **A track page** works out its ticks again for another target, unless the person ticked something there. **Changing the
+  channel** chooses the engine again when the Hub had chosen it itself (`OpeningEngine.ChooseForChannel`).
+- **`forge uninstall` and `forge update`** name the target they looked at, and uninstall the engine that has the plugin.
+- **Known and left**: beta.7 could save its own choice of engine as the remembered one (Update, Remove or Install on a
+  project's page). It cannot be told from a person's, so it stays until another one is picked; the release notes say so.
+- **Tests.** `SignInOnDiskTests`, and cases in `LicenceTests` and `EngineChoiceTests`.
+
 Release notes (the pre-release page):
 
     The Hub opens on an Unreal Engine it has tools for. With a newer engine installed than the tools are built for, it
-    opened on that one and there was nothing to install. The engine or project you pick yourself stays, and a project
-    you picked is chosen again the next time you open the Hub. The forge command line uses the same engine when you do
-    not name one, and a tool without a build for your engine says which one it is built for.
+    opened on that one and there was nothing to install. The engine or project you pick yourself stays, and is chosen
+    again the next time you open the Hub. If it still opens on an engine without tools, pick the other one once. The forge
+    command line uses the same engine when you do not name one. A tool without a build for your engine says which engine it
+    is built for, and a track page ticks its tools again when you change where to install.
 
-    A tool you bought stays Full in the Hub when it cannot reach Kovati. It could show Lite, with Buy Full beside it,
-    until you were back online. After you buy a tool, the Hub fetches your licence as soon as it sees the purchase.
-    Check for updates now in the tray and Check now in Settings fetch it too.
+    A tool you bought stays Full in the Hub when it cannot reach Kovati. It could show Lite, with Buy Full beside it, until
+    you were back online. After you buy a tool, the Hub fetches your licence as soon as it sees the purchase, also when you
+    bought it while the Hub was closed. Check for updates now in the tray and Check now in Settings fetch it too.
 
-    The Hub is ready for accounts that have to confirm their email. If yours has to, a bar at the top of the window
-    says so, with a button to the account site, where an older beta shows 403 (Forbidden). Open the link we sent you,
-    press I have confirmed, and you are in, with no need to sign out. The Hub also reads your account in one request
-    where it made two.
+    Signing out while the Hub was still loading your account could close the Hub, or leave the old account's tools on
+    screen. It no longer does. The Hub also no longer removes your licence when the file with your sign-in is busy for a
+    moment.
+
+    The Hub can handle an account that has to confirm its email. If yours is ever asked to, a bar at the top of the window
+    says so, with a button to the account site, where an older beta shows 403 (Forbidden). Open the link we sent you, press
+    I have confirmed, and you are in, with no need to sign out.
 
     Beta: installs beside the Automation Forge Hub, which keeps working. Both use the same sign-in, licence and list of
     installed tools. To sign out or switch accounts, quit the other Hub first.

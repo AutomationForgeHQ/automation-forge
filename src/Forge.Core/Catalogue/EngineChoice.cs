@@ -54,6 +54,19 @@ public static class EngineChoice
     public static string SkippedLine(PluginInfo plugin, string engine, string channel) =>
         $"skipped: {plugin.Id} has no {channel} release for UE {engine}"
         + (BuiltFor(plugin, channel) is { Count: > 0 } built ? $"; it is built for UE {string.Join(", ", built)}" : "");
+
+    /// <summary>
+    /// `forge uninstall` on a plugin that is not on the target: which target that was, and where the receipts say it is.
+    /// Without --engine the engine follows the channel, so the one looked at can differ from the one installed into.
+    /// </summary>
+    public static string NotInstalledLine(string plugin, Installs.InstallTarget target, IEnumerable<Installs.InstalledPlugin> receipts)
+    {
+        var elsewhere = receipts.Where(r => r.TargetKind == "engine" && r.Engine.Length > 0 && !target.Holds(r.TargetRoot)
+                                            && string.Equals(r.Plugin, plugin, StringComparison.OrdinalIgnoreCase))
+            .Select(r => r.Engine).Distinct(StringComparer.Ordinal).OrderBy(e => e, VersionOrder.Instance).ToList();
+        return $"not installed in {target.Label}: {plugin}"
+            + (elsewhere.Count > 0 ? $"; it is installed in UE {string.Join(", ", elsewhere)} (use --engine {elsewhere[^1]})" : "");
+    }
 }
 
 /// <summary>
@@ -65,17 +78,19 @@ public sealed class OpeningEngine
 {
     private int _byHub;
 
+    private bool _byPerson;
+
     /// <summary>The target is chosen: Kovati Hub no longer moves it by itself.</summary>
     public bool Settled { get; private set; }
 
     /// <summary>The change of engine or target happening now is Kovati Hub's own: not a choice, and not remembered.</summary>
     public bool ByHub => _byHub > 0;
 
-    /// <summary>Named with --engine, or remembered from last time and still here.</summary>
-    public void Settle() => Settled = true;
+    /// <summary>Named with --engine, remembered from last time and still here, or installed into.</summary>
+    public void Settle() => Settled = _byPerson = true;
 
     /// <summary>The engine or the target changed. A person's change settles it.</summary>
-    public void Changed() { if (!ByHub) Settled = true; }
+    public void Changed() { if (!ByHub) Settle(); }
 
     /// <summary>Run a change that is Kovati Hub's own.</summary>
     public void Do(Action change)
@@ -94,5 +109,15 @@ public sealed class OpeningEngine
         if (Settled || manifest is null) return null;
         Settled = true;
         return EngineChoice.Default(engines, manifest, channel) is { } best && best != current ? best : null;
+    }
+
+    /// <summary>
+    /// The channel changed. The engine Kovati Hub opened on by itself may have builds on the old channel only: then the
+    /// engine to move to, else null. An engine a person chose stays.
+    /// </summary>
+    public EngineInstall? ChooseForChannel(IReadOnlyList<EngineInstall> engines, Manifest.Manifest? manifest, string channel, EngineInstall? current)
+    {
+        if (!Settled || _byPerson || manifest is null || current is null || manifest.BuiltFor(current.Version, channel) > 0) return null;
+        return EngineChoice.Default(engines, manifest, channel) is { } best && manifest.BuiltFor(best.Version, channel) > 0 ? best : null;
     }
 }
