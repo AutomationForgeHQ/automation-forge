@@ -37,7 +37,7 @@ public partial class MainViewModel
 
     private LicenceService CreateLicenceService()
     {
-        var service = new LicenceService(_http, () => _entitlements.Account, (_, ct) => _entitlements.IdTokenAsync(ct));
+        var service = new LicenceService(_http, () => _entitlements.Account, (_, ct) => _entitlements.IdTokenAsync(ct), signInStored: () => AuthState.Exists);
         service.Changed += () => Dispatcher.UIThread.Post(LicenceChanged);
         return service;
     }
@@ -106,19 +106,27 @@ public partial class MainViewModel
 
     /// <summary>
     /// What the account holds and how (GET me `licensed`), and the offers (GET catalogue). <paramref name="asked"/>: the
-    /// person pressed Refresh, so the offers are read again rather than from the day's cache. Returns true when a paid
-    /// plugin is held now that was not at the last read for this account: a purchase (or a gift) to fetch the licence for.
+    /// person pressed Refresh, so the offers are read again rather than from the day's cache. Returns the paid plugins to
+    /// fetch the licence for: held now and not at the last read for this account (a purchase or a gift), or held licensed
+    /// and not on the licence here (bought while the hub was closed; asked once per run). Null when the account signed
+    /// out, or another one signed in, while it was asked: then nothing is touched.
     /// </summary>
-    private async Task<bool> LoadHoldingsAsync(IReadOnlySet<string> owned, bool asked)
+    private async Task<IReadOnlyList<string>?> LoadHoldingsAsync(string uid, IReadOnlySet<string> owned, bool asked)
     {
-        var uid = _entitlements.Account?.Uid;
-        var before = uid is not null && uid == _heldFor ? PaidHeld(_owned, _licensed) : null;
-        _licensed = uid is null ? null : await _entitlements.LicensedAsync();
-        _offers = await AccountCatalogue.GetAsync(_http, force: asked) ?? _offers;
+        var before = uid == _heldFor ? PaidHeld(_owned, _licensed) : null;
+        var licensed = await _entitlements.LicensedAsync();
+        var offers = await AccountCatalogue.GetAsync(_http, force: asked);
+        if (_entitlements.Account?.Uid != uid) return null;
+        _licensed = licensed;
+        _offers = offers ?? _offers;
         _heldFor = uid;
-        if (before is null) return false;
-        return PaidHeld(owned, _licensed).Except(before, StringComparer.OrdinalIgnoreCase).Any();
+        var fetch = FreeTiers.MissingFromLicence(licensed, LicenceSnapshot.Payload).Where(id => _licenceAskedFor.Add($"{uid}/{id}")).ToList();
+        if (before is not null) fetch.AddRange(PaidHeld(owned, licensed).Except(before, StringComparer.OrdinalIgnoreCase));
+        return fetch;
     }
+
+    /// <summary>"uid/plugin" the licence was fetched for because it did not list it: asked once per run, not on every read.</summary>
+    private readonly HashSet<string> _licenceAskedFor = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Read the offers when nobody is signed in (GET catalogue needs no account), so a row can say a free tier exists.</summary>
     private async Task LoadOffersAsync(bool asked) => _offers = await AccountCatalogue.GetAsync(_http, force: asked) ?? _offers;

@@ -12,6 +12,17 @@ The file started with 0.4.3. The notes for 0.4.1 and 0.4.2 are copied from their
 to 0.4.0 were released without notes, so their sections were written afterwards from the commits that went into
 each one.
 
+## 0.4.6 — 2026-12-22
+
+### Fixed
+- **Signing out while the hub is still loading your account no longer closes it**, or leaves the old account's plugins on
+  screen.
+- **I have confirmed says what happened.** Offline, it could say *Email confirmed* when the hub had not reached Kovati. It
+  now says so and asks you to try again.
+- **Your licence stays when the Kovati Hub beta runs beside this hub.** If one was saving your sign-in while the other read
+  it, the licence could be removed, and TerrainForge or SkinForge ran as Lite until the next refresh.
+- **A plugin you bought while the hub was closed becomes Full when you open it**, without pressing **Refresh**.
+
 ## 0.4.5 — 2026-12-22
 
 ### Added

@@ -11,6 +11,7 @@ using Forge.Core.Cloud;
 using Forge.Core.Engines;
 using Forge.Core.Entitlements;
 using Forge.Core.Installs;
+using Forge.Core.Licence;
 using Forge.Core.Machine;
 using Forge.Core.Manifest;
 using Forge.Core.Releases;
@@ -387,6 +388,7 @@ public partial class MainViewModel : ViewModelBase
                 Avatar = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(bytes));
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or ArgumentException) { Avatar = null; }
+            if (_entitlements.Account?.Uid != account.Uid) { Avatar = null; return; } // signed out while the photo loaded
         }
         await LoadOwnedAsync();
     }
@@ -394,35 +396,47 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>
     /// What the account holds, then the rows again so each one knows its standing. <paramref name="licenceAfter"/>: fetch
     /// the licence afterwards (Refresh). A paid plugin that appeared on the account since the last read (a purchase)
-    /// fetches it too, so the tool unlocks as Full at once.
+    /// fetches it too, so the tool unlocks as Full at once. Nothing is touched when the account signed out, or another one
+    /// signed in, while it was asked.
     /// </summary>
-    private async Task LoadOwnedAsync(bool licenceAfter = false)
+    private async Task<AccountRead> LoadOwnedAsync(bool licenceAfter = false)
     {
-        var purchased = false;
+        if (_entitlements.Account?.Uid is not { } uid) { Rebuild(); return AccountRead.NotSignedIn; }
+        var read = AccountRead.Read;
+        IReadOnlyList<string> fetch = [];
         try
         {
             _entitlements.Invalidate();
             var owned = await _entitlements.OwnedAsync();
-            purchased = await LoadHoldingsAsync(owned, asked: licenceAfter);
+            if (await LoadHoldingsAsync(uid, owned, asked: licenceAfter) is not { } found) { Rebuild(); return AccountRead.NotSignedIn; }
+            fetch = found;
             _owned = owned;
-            NeedsEmailConfirm = false;
             Owned.Clear();
             foreach (var id in owned.OrderBy(x => x)) Owned.Add(id);
             OwnedLine = owned.Count == 0
                 ? "Nothing on this account yet. Install adds a free plugin to it as it goes; paid ones are bought on the web."
                 : $"{owned.Count} plugin{(owned.Count == 1 ? "" : "s")} on this account.";
         }
-        catch (Exception ex) when (ex is EntitlementException or HttpRequestException)
+        catch (Exception ex) when (ex is EntitlementException or HttpRequestException or TaskCanceledException)
         {
+            if (_entitlements.Account?.Uid != uid) { Rebuild(); return AccountRead.NotSignedIn; }
+            read = AccountReads.Of(ex);
             _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             _licensed = null;
+            _heldFor = null; // the next good read is not a purchase
             Owned.Clear(); // never a list from before beside a refusal
-            NeedsEmailConfirm = ex is EntitlementException { Code: FirebaseEntitlements.EmailVerificationRequired };
             OwnedLine = ex.Message;
         }
+        NeedsEmailConfirm = AccountReads.NeedsEmailConfirm(NeedsEmailConfirm, read);
         Rebuild();
-        // RefreshLicenceAsync rebuilds the rows again once the licence is in.
-        if (licenceAfter || purchased) await RefreshLicenceAsync(force: true);
+        if (licenceAfter || fetch.Count > 0)
+        {
+            var outcome = await RefreshLicenceAsync(force: true); // rebuilds the rows again once the licence is in
+            // Not answered: the next read asks again. Answered: once is enough, also when the licence still leaves it out.
+            if (outcome is LicenceFetchOutcome.Offline or LicenceFetchOutcome.ServerError or LicenceFetchOutcome.RateLimited)
+                foreach (var id in fetch) _licenceAskedFor.Remove($"{uid}/{id}");
+        }
+        return read;
     }
 
     [RelayCommand]
@@ -438,7 +452,7 @@ public partial class MainViewModel : ViewModelBase
             _entitlements.SignIn(account);
             Say($"Signed in as {account.Email}.");
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Net.Sockets.SocketException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Net.Sockets.SocketException)
         {
             Say($"Could not sign in: {ex.Message}");
         }
@@ -463,8 +477,8 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task EmailConfirmedAsync()
     {
-        await LoadOwnedAsync();
-        Say(NeedsEmailConfirm ? "Not confirmed yet. Open the link in the email we sent you, then press this again." : "Email confirmed. Your tools are ready to install.");
+        var read = await LoadOwnedAsync();
+        if (read != AccountRead.NotSignedIn) Say(AccountReads.ConfirmedLine(read, OwnedLine));
     }
 
     /// <summary>The account site's library, at the plugin: where a paid one is bought.</summary>

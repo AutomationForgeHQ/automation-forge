@@ -10,11 +10,13 @@ namespace Forge.Core.Cloud;
 public sealed class FirebaseAuth(HttpClient http)
 {
     private string? _idToken;
+    /// <summary>The session <see cref="_idToken"/> is for: a token asked for before a sign-out is never another account's.</summary>
+    private string? _idTokenFor;
     private DateTimeOffset _expires;
 
     public async Task<string> IdTokenAsync(string refreshToken, CancellationToken ct = default)
     {
-        if (_idToken is not null && DateTimeOffset.UtcNow < _expires - TimeSpan.FromMinutes(2)) return _idToken;
+        if (_idToken is not null && _idTokenFor == refreshToken && DateTimeOffset.UtcNow < _expires - TimeSpan.FromMinutes(2)) return _idToken;
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "refresh_token",
@@ -24,10 +26,12 @@ public sealed class FirebaseAuth(HttpClient http)
         if (!resp.IsSuccessStatusCode)
             throw new EntitlementException("Your sign-in has expired or was revoked. Sign in again.");
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-        _idToken = doc.RootElement.GetProperty("id_token").GetString()!;
+        var token = doc.RootElement.GetProperty("id_token").GetString()!;
+        _idToken = token;
+        _idTokenFor = refreshToken;
         var seconds = int.TryParse(doc.RootElement.GetProperty("expires_in").GetString(), out var s) ? s : 3600;
         _expires = DateTimeOffset.UtcNow.AddSeconds(seconds);
-        return _idToken;
+        return token;
     }
 
     public sealed record AccountInfo(string Uid, string Email, IReadOnlyList<string> Providers, string? DisplayName, string? PhotoUrl);
