@@ -1,7 +1,7 @@
 # Kovati Hub v2: build notes
 
 Working notes for Kovati Hub v2, built from `KOVATI_HUB_V2_UX_SPEC.md` (19 November 2026). Betas 0.5.0-beta.1 to
-beta.7 are public, as GitHub pre-releases (`kovati-hub-v*`); 0.5.0-beta.8 is prepared here and not released yet.
+beta.8 are public, as GitHub pre-releases (`kovati-hub-v*`); 0.5.0-beta.9 is prepared here and not released yet.
 
 ## Slice 0: three technical tests (19 November 2026, 02:30)
 
@@ -233,7 +233,7 @@ Release notes (the pre-release page, the form of betas 5 and 6):
 ## 0.5.0-beta.8: what Hub 0.4.5 has, and ready for accounts that must confirm their email (22 December 2026)
 
 Two parts: the account API and the email words (11 December), and everything the stable Hub 0.4.5 got that beta.7 did
-not have (22 December). No tag `kovati-hub-v0.5.0-beta.8` exists yet.
+not have (22 December).
 
 ### The engine it opens on
 
@@ -361,6 +361,78 @@ Release notes (the pre-release page):
 
     Beta: installs beside the Automation Forge Hub, which keeps working. Both use the same sign-in, licence and list of
     installed tools. To sign out or switch accounts, quit the other Hub first.
+
+## 0.5.0-beta.9: what works together is updated together (22 December 2026)
+
+MeshForgeCloud 0.6.0 and MeshForgeToolset 0.3.3, released on 22 December 2026, do not load with MeshForge 0.3.4. The
+manifest names dependencies without a minimum version, and up to beta.8 a row's update changed only that row, so a person
+could end up with an editor that stops at start. No tag `kovati-hub-v0.5.0-beta.9` exists yet.
+
+### One update, everything that must change with it
+
+- **The rule is one pure function** (`Forge.Core/Catalogue/UpdateRun.cs`, `UpdateRun.For`). Whatever is asked for brings
+  the manifest closure (an older dependency is updated, a missing one installed) and every installed plugin that needs
+  something that changes and has an update waiting, until nothing more follows. Dependencies first.
+- **Where it applies.** Every install and update of the window goes through `MainViewModel.RunAsync`, which asks it:
+  Library (Updates and Installed), a project's page, a product page and its cards, "Everything on this machine", Update
+  all. A track (`TrackPlanner.Plan`, step 9) asks it for its plan, so a track page, "Update to ..." on one of its rows and
+  `forge install --track` do too. `forge install` and `forge update` use it directly.
+- **What holds an update back, always said** (`HoldReason`). Something it needs is pinned at an older version; is not on
+  the account, or its newest build needs a licence (a Lite copy follows the same rule as before); has no build for this
+  engine; or, for a project, comes older from the engine or a copy of the project's own. Only what needs it stays; the rest
+  of the run goes on. Asking for a pinned component by name still updates it.
+- **A pinned plugin that needs what changes stays**, and the Hub names it: "If Unreal does not start, unpin and update it."
+- **A failure** (`RunGuard`, also in the elevated helper). What needs a component that failed is held back. When a
+  component changed and one that needs it failed, the last line says so: "Update again before you open Unreal."
+- **Labs.** Update all still leaves Labs tools alone, except one that needs a tool being updated: its old build was made
+  for the old one. The tip on Update all names it.
+- **Where it is said before the press**: under the row in Library, on the project's page and on "Everything on this
+  machine", under the button on a product page, and in a track's component list (UPDATED WITH THEM).
+- **`forge`**: "also: MeshForge 0.3.4 -> 0.4.0", "held back: X - it needs ...". Exit codes: 1 a failure, or a project
+  that waits on its engine; 5 something that needs an account or a licence; 0 when a pin or a missing build explains it.
+  `forge update` also uses the Lite build an account may have, where it asked for the newest and failed; for a project
+  it takes the project's engine, not the one in the receipt; and "in use by Unreal Editor" no longer ends the run.
+- **Known and left**: projects are not looked at when their engine is updated. A project with its own MeshForgeCloud on an
+  engine's MeshForge has to be updated on its own page afterwards.
+- **Tests.** `UpdateRunTests`.
+
+### Carried over from Hub 0.4.6 (stable commit a4c1fc5)
+
+- **Sign out while another program has `account.bin` open** (`AuthState.Clear`, `FirebaseEntitlements.SignOut`): tried for
+  half a second, then it says so and changes nothing. It could end the Hub.
+- **No licence on this computer** (`FreeTiers.MissingFromLicence`): what the account holds licensed fetches it. The normal
+  check waits an hour after "email not confirmed".
+- **One licence request at start** (`MainViewModel.FetchLicenceForAsync`): a purchase waits for a fetch under way.
+- **A token answer that is not JSON** (the sign-in page of a hotel network) counts as "could not reach Kovati".
+- **The window shown again from the tray** reads the account, at most once a minute, and says nothing when offline
+  (`MainViewModel.Reopened`).
+- **`forge licence refresh`** keeps the licence when `account.bin` is busy, and exits 5. `forge logout` exits 1 when it
+  could not sign out.
+
+Release notes (the pre-release page):
+
+    Updating one tool now updates what has to change with it. Today's MeshForge Cloud 0.6.0 and MeshForge agent
+    access 0.3.3 do not load with the older MeshForge 0.3.4, and the last beta could update one of them alone.
+    Unreal could then stop at start.
+
+    From this version an update, anywhere in the Hub or with forge, also updates the tools it needs and the
+    installed tools that need it, on the same engine or project. The page says what else will be updated.
+
+    If something it needs has to stay, because you pinned it, because your account cannot have it, or because the
+    project takes it from its engine, the Hub leaves the tool as it is and says why. If a download fails, nothing
+    that needs it is updated.
+
+    If you already have such a mix, close Unreal, open Library, and press Update on MeshForge.
+
+    Also fixed:
+    - Sign out works when another program is using the sign-in file. If it cannot, it says so, and you stay signed
+    in.
+    - The Hub fetches your licence when there is none on this computer, for example right after you confirm your
+    email.
+    - Opening the window from the tray checks your account again, so a tool you just bought shows up.
+    - A network that answers with its own sign-in page no longer looks like your sign-in ended.
+
+    Beta: installs beside the Automation Forge Hub, which keeps working.
 
 ## Run it beside the installed Hub
 
