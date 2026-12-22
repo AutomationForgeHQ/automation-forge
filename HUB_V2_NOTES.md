@@ -283,9 +283,9 @@ window opened on the newer one and there was nothing to install.
 ### The account API, and an email that is not confirmed
 
 The website can make a new email-and-password account confirm its address before it can use the site, the Hub or a
-download. **That rule is on since 22 December 2026**: the document
-`accountPolicy/passwordVerification` in the live database holds the cutoff. Accounts created before it are not asked. Once it is, the account API refuses such an account with 403 `email-verification-required`, and the database
-rules refuse its direct reads; accounts made before its `cutoff`, and Google and GitHub sign-ins, are never asked.
+download. **That rule is on since 22 December 2026**: the document `accountPolicy/passwordVerification` in the live
+database holds the `cutoff`. The account API refuses such an account with 403 `email-verification-required`, and the
+database rules refuse its direct reads. Accounts made before the cutoff, and Google and GitHub sign-ins, are never asked.
 
 - **Ownership comes from `GET me`** (`Forge.Core/Entitlements/FirebaseEntitlements.cs`). Betas 1 to 7 and 0.4.4 read
   `users/{uid}` straight from the database. Now `OwnedAsync` asks the account API, and the same answer gives `licensed`,
