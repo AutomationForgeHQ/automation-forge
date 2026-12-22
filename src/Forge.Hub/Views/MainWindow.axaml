@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Forge.Hub.ViewModels"
+        xmlns:v="using:Forge.Hub.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1180" d:DesignHeight="760"
@@ -92,7 +93,16 @@
     </Border>
 
     <!-- Body: sets on the left, the selected set on the right; settings slide over from the right -->
-    <Panel Grid.Row="2">
+    <DockPanel Grid.Row="2">
+      <!-- An account whose email is not confirmed yet cannot install: say it above every page, with the two ways out. -->
+      <Border DockPanel.Dock="Top" IsVisible="{Binding NeedsEmailConfirm}" Background="#26EBAA28" BorderBrush="{StaticResource AmberBrush}" BorderThickness="0,0,0,1" Padding="28,10,28,10">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="18">
+          <TextBlock Grid.Column="0" Classes="mono" Text="Confirm your email to install tools. Open the link we sent you, then come back here." Foreground="{StaticResource BoneBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="link amber" Content="Open the account site" Command="{Binding OpenAccountPageCommand}" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Classes="link amber" Content="I have confirmed" Command="{Binding EmailConfirmedCommand}" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+      <Panel>
       <Grid ColumnDefinitions="248,*" IsVisible="{Binding IsPluginsTab}">
 
         <Border Grid.Column="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0" Background="{StaticResource PlateBrush}">
@@ -136,22 +146,33 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:PluginRow">
                   <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,14,0,14">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="20">
-                      <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                    <!-- As 0.4.4's Grid "*,Auto,Auto" when it fits; the buttons on a line of their own when it does not. -->
+                    <v:PluginRowPanel ColumnSpacing="20" RowSpacing="10" MinNameWidth="64">
+                      <StackPanel Spacing="4" VerticalAlignment="Center">
                         <TextBlock Classes="display" Text="{Binding Id}" FontSize="15" TextTrimming="CharacterEllipsis" />
                         <TextBlock Classes="stamp" Text="{Binding Meta}" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
-                      <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" MinWidth="170">
+                      <StackPanel Spacing="4" VerticalAlignment="Center" MinWidth="170">
                         <TextBlock Classes="mono" Text="{Binding VersionLine}" />
-                        <TextBlock Classes="stamp" Text="{Binding Status}" />
+                        <TextBlock Classes="stamp" Text="{Binding Status}" ToolTip.Tip="{Binding StatusTip}" />
+                        <!-- A paid plugin's licence, in Kovati Hub's words: one line, and Restore licence when it is not Full
+                             (under the line when the row is narrow). -->
+                        <WrapPanel ItemSpacing="12" LineSpacing="2" IsVisible="{Binding HasLicenceLine}">
+                          <TextBlock Classes="stamp" Text="{Binding LicenceLine}" Foreground="{StaticResource BoneBrush}" VerticalAlignment="Center"
+                                     IsVisible="{Binding LicenceLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <Button Classes="link" Content="Restore licence" Command="{Binding RestoreLicenceCommand}" IsVisible="{Binding CanRestoreLicence}" Padding="0,4"
+                                  ToolTip.Tip="Ask Kovati for this account's licence now. A tool you bought unlocks as Full, with no reinstall." />
+                        </WrapPanel>
                       </StackPanel>
-                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Button Classes="ghost" Content="Remove" Command="{Binding UninstallCommand}" IsVisible="{Binding CanUninstall}" />
                         <Button Classes="ghost" Content="What's new" Command="{Binding ShowChangesCommand}" IsVisible="{Binding CanShowChanges}"
                                 ToolTip.Tip="{Binding ChangesTip}" />
+                        <Button Classes="ghost" Content="Buy Full" Command="{Binding BuyFullCommand}" IsVisible="{Binding CanBuyFull}"
+                                ToolTip.Tip="Buy the full tool on the web. This copy becomes Full with no reinstall." />
                         <Button Classes="primary" Content="{Binding ActionLabel}" Command="{Binding ActCommand}" MinWidth="92" HorizontalContentAlignment="Center" />
                       </StackPanel>
-                    </Grid>
+                    </v:PluginRowPanel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -172,7 +193,7 @@
           <StackPanel Spacing="6" IsVisible="{Binding !HasRunners}">
             <TextBlock Classes="display" Text="Nothing to run" FontSize="22" />
             <TextBlock Classes="stamp" TextWrapping="Wrap"
-                       Text="No installed plugin manages something that runs on this machine. MotionForge Kimodo is the one that does today — a local Docker container, or a GPU rented by the hour." />
+                       Text="No installed plugin manages something that runs on this machine. MotionForge Kimodo, FaceForge ACE and SurfaceForge Local do today — a local Docker container, and for the first two a GPU rented by the hour." />
             <TextBlock Classes="stamp" TextWrapping="Wrap" Margin="0,8,0,0"
                        Text="Only plugins installed into an engine appear here. A plugin added to a single project is set up inside that project's editor." />
           </StackPanel>
@@ -511,14 +532,15 @@
 
             <StackPanel Spacing="10">
               <TextBlock Classes="label" Text="DATA" />
-              <TextBlock Classes="stamp" Text="Receipts, settings and the download cache." />
+              <TextBlock Classes="stamp" Text="Receipts, settings, the download cache, and licence.json, which paid plugins read. The licence is refreshed once a day and stays valid for 30 days offline." TextWrapping="Wrap" />
               <TextBlock Classes="mono" Text="{Binding DataDir}" TextWrapping="Wrap" FontSize="12" />
               <Button Classes="ghost" Content="Open folder" Command="{Binding OpenDataFolderCommand}" HorizontalAlignment="Left" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
       </Border>
-    </Panel>
+      </Panel>
+    </DockPanel>
 
     <!-- Footer: one line of status; details on demand; the hub's own update when there is one -->
     <Border Grid.Row="3" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Background="{StaticResource PlateBrush}">

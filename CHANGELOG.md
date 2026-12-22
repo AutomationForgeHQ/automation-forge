@@ -12,6 +12,40 @@ The file started with 0.4.3. The notes for 0.4.1 and 0.4.2 are copied from their
 to 0.4.0 were released without notes, so their sections were written afterwards from the commits that went into
 each one.
 
+## 0.4.5 — 2026-12-22
+
+### Added
+- **TerrainForge and SkinForge install free as Lite.** Signed in, a paid plugin with a free tier shows **Install Lite**,
+  with **Buy Full** beside it. A set, or a plugin that needs it, installs it as Lite with the rest. When you buy it, the
+  copy you have becomes Full with no reinstall. TerrainForge added free during its preview counts as Lite until you buy it.
+- **The hub keeps your licence up to date.** Full runs on a signed licence the hub fetches for your account: when you
+  sign in, once a day while it runs in the tray, on **Refresh**, and when it sees a purchase. It works for 30 days
+  offline. Signing out removes it.
+- **A paid plugin you bought, or one with a free tier, says where its licence stands**, for example *Licensed · bought
+  20 Nov 2026* or *Not licensed: this runs as Lite*. If a tool you bought still says Lite, press **Restore licence** on
+  its row, signed in to the account you bought with. It runs as Full within a minute.
+- **`forge licence`** shows the licence on this computer and **`forge licence refresh`** fetches it now. `forge install`
+  installs the Lite tier too.
+
+### Fixed
+- **Installing into an engine that needs administrator rights works again.** Every install into an engine under
+  `Program Files` stopped with *"Sign in to install"*.
+- **The hub opens on an Unreal Engine it has plugins for.** With UE 5.9 installed beside 5.8, it opened on 5.9 and every
+  plugin read *not released*. The hub and `forge` now use the newest engine that has builds, and on any other engine a
+  plugin says which one it is available for. An engine you pick yourself stays selected until you quit the hub.
+- **A plugin row fits the smallest window.** Its buttons move to a line of their own when they do not fit beside the name.
+- **If your account has to confirm its email first, the hub says so.** Kovati may require it of a new account made with
+  email and password. A bar at the top of the window has a button to the account site. Once you have opened the link,
+  press **I have confirmed**. Google and GitHub sign-ins do not have to.
+
+### Changed
+- **The hub reads what your account holds from the account service**, so it shows what the website shows.
+
+### Compatibility
+- A paid plugin without a free tier works as before: **Buy** on the web, then **Install**.
+- The Kovati Hub beta uses the same sign-in and licence, and both can be installed side by side. Quit one before you sign
+  out in the other.
+
 ## 0.4.4 — 2026-11-01
 
 ### Fixed

@@ -1,9 +1,11 @@
 using System.CommandLine;
 using Forge.Core;
+using Forge.Core.Catalogue;
 using Forge.Core.Cloud;
 using Forge.Core.Engines;
 using Forge.Core.Entitlements;
 using Forge.Core.Installs;
+using Forge.Core.Licence;
 using Forge.Core.Manifest;
 using Forge.Core.Projects;
 
@@ -22,7 +24,7 @@ var settings = Settings.Load();
 var entitlements = new FirebaseEntitlements(http);
 var installer = new Installer(http, state, entitlements, line => Console.WriteLine($"  {line}"));
 
-var engineOpt = new Option<string?>("--engine", "-e") { Description = "Engine version (5.8), full version, or path. Default: the newest found." };
+var engineOpt = new Option<string?>("--engine", "-e") { Description = "Engine version (5.8), full version, or path. Default: the newest found that the plugins have builds for." };
 var projectOpt = new Option<string?>("--project", "-p") { Description = "Install into this project's Plugins folder instead of an engine." };
 var channelOpt = new Option<string>("--channel") { Description = "stable or nightly. Default: the channel chosen in settings (see `forge channel`).", DefaultValueFactory = _ => settings.Channel };
 var offlineOpt = new Option<bool>("--offline") { Description = "Use the cached manifest only." };
@@ -50,9 +52,9 @@ list.Options.Add(engineOpt); list.Options.Add(projectOpt); list.Options.Add(chan
 list.SetAction(async (parse, ct) =>
 {
     var (manifest, fromCache) = await manifestClient.GetAsync(parse.GetValue(offlineOpt), ct);
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
-    var engineVersion = target.engine?.Version ?? "5.8";
     var channel = parse.GetValue(channelOpt)!;
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
+    var engineVersion = target.engine?.Version ?? "5.8";
     var owned = await OwnedOrEmptyAsync(ct);
     Console.WriteLine($"manifest {manifest.GeneratedAt}{(fromCache ? " (cached)" : "")} · target {target.target.Label} · channel {channel}"
                       + (entitlements.IsSignedIn ? $" · account {entitlements.AccountLabel}" : " · not signed in (forge login)"));
@@ -66,7 +68,8 @@ list.SetAction(async (parse, ct) =>
             var latest = p.Latest(engineVersion, channel);
             var installed = state.Find(target.target, p.Id);
             var status = installed is null ? "" : installed.Version == latest?.Version ? "installed" : $"installed {installed.Version}, update available";
-            var avail = latest is null ? "no release yet" : latest.Version;
+            var built = EngineChoice.BuiltFor(p, channel);
+            var avail = latest is not null ? latest.Version : built.Count > 0 ? $"UE {string.Join(", ", built)} only" : "no release yet";
             var standing = owned.Contains(p.Id) ? "yours" : p.IsPaid ? "paid" : "free";
             Console.WriteLine($"  {p.Id,-28} {p.Role,-9} {standing,-6} {avail,-16} {status}");
         }
@@ -83,9 +86,9 @@ install.Options.Add(engineOpt); install.Options.Add(projectOpt); install.Options
 install.SetAction(async (parse, ct) =>
 {
     var (manifest, _) = await manifestClient.GetAsync(parse.GetValue(offlineOpt), ct);
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
-    var engineVersion = target.engine?.Version ?? new ProjectDescriptor(parse.GetValue(projectOpt)!).EngineAssociation ?? "5.8";
     var channel = parse.GetValue(channelOpt)!;
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
+    var engineVersion = target.engine?.Version ?? new ProjectDescriptor(parse.GetValue(projectOpt)!).EngineAssociation ?? "5.8";
 
     var wanted = new List<PluginInfo>();
     foreach (var name in parse.GetValue(whatArg) ?? [])
@@ -102,13 +105,24 @@ install.SetAction(async (parse, ct) =>
 
     if (!entitlements.IsSignedIn) { Console.Error.WriteLine($"  {AnonymousEntitlements.SignInMessage}  (forge login)"); return 4; }
     var owned = await OwnedOrEmptyAsync(ct);
-    var unbought = order.Where(p => p.IsPaid && !owned.Contains(p.Id)).Select(p => p.Id).ToList();
+    // Free tiers (as in Kovati Hub 0.5.0-beta.7): a paid plugin the account does not hold licensed installs as its free
+    // tier when its offer has one and a build for this engine is at or above the floor. Without those fields, as before.
+    var access = await AccessInputsAsync(engineVersion, channel, owned, parse.GetValue(offlineOpt), ct);
+    var unbought = order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NotOwned).Select(p => p.Id).ToList();
+    // A plugin with no build for this engine is not a matter of buying: the loop below says which engine it is built for.
+    var belowFloor = order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NeedsLicence && p.Latest(engineVersion, channel) is not null).ToList();
+    foreach (var p in belowFloor)
+        Console.Error.WriteLine($"  {FreeTiers.NeedsLicenceLine(p.Id, p.Latest(engineVersion, channel)?.Version, FreeTiers.TierOf(p.Id, access), FreeTiers.FloorOf(p.Id, access))} Buy it at {CloudConfig.PluginsUrl}");
+    if (unbought.Count > 0)
+        Console.Error.WriteLine($"  not on your account: {string.Join(", ", unbought)} — buy at {CloudConfig.PluginsUrl}");
+    unbought.AddRange(belowFloor.Select(p => p.Id));
     if (unbought.Count > 0)
     {
-        Console.Error.WriteLine($"  not on your account: {string.Join(", ", unbought)} — buy at {CloudConfig.PluginsUrl}");
         order.RemoveAll(p => unbought.Contains(p.Id, StringComparer.OrdinalIgnoreCase));
         if (order.Count == 0) return 5;
     }
+    foreach (var p in order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.FreeTier))
+        Console.WriteLine($"  {p.Id}: not licensed, so it installs as {FreeTiers.Word(FreeTiers.TierOf(p.Id, access))}. Buy Full at {CloudConfig.PluginsUrl} and it becomes Full with no reinstall.");
 
     if (!Installer.IsWritable(target.target.Root) && !parse.GetValue(noElevate) && !Elevation.IsElevated())
     {
@@ -121,15 +135,21 @@ install.SetAction(async (parse, ct) =>
     var failures = 0;
     foreach (var p in order)
     {
-        var version = p.Latest(engineVersion, channel);
-        if (version is null) { Console.WriteLine($"  skipped: {p.Id} has no {channel} release for UE {engineVersion}"); continue; }
+        // The build this account may have: the newest, or a free tier's newest free-tier build.
+        var version = FreeTiers.BuildFor(p, access);
+        if (version is null)
+        {
+            var built = EngineChoice.BuiltFor(p, channel);
+            Console.WriteLine($"  skipped: {p.Id} has no {channel} release for UE {engineVersion}{(built.Count > 0 ? $"; it is built for UE {string.Join(", ", built)}" : "")}");
+            continue;
+        }
         try
         {
             var lastPct = -1;
             var progress = new Progress<double>(f => { var pct = (int)(f * 100); if (pct / 10 != lastPct / 10) { lastPct = pct; Console.Write($"\r  {p.Id} {pct,3}%"); } });
             var result = await installer.InstallAsync(new InstallRequest(p, version, target.target), parse.GetValue(forceOpt), progress, ct);
             Console.Write("\r");
-            if (result.Outcome == "already-current") Console.WriteLine($"  current: {p.Id} {version.Version}");
+            if (result.Outcome == "already-current") Console.WriteLine($"  current: {p.Id} {version.Version}{(FreeTiers.AccessOf(p, access) == PaidAccess.FreeTier ? $" ({FreeTiers.Word(FreeTiers.TierOf(p.Id, access))})" : "")}");
         }
         catch (Exception ex) when (ex is EntitlementException or InvalidDataException or HttpRequestException or UnauthorizedAccessException)
         {
@@ -177,8 +197,8 @@ update.Options.Add(engineOpt); update.Options.Add(projectOpt); update.Options.Ad
 update.SetAction(async (parse, ct) =>
 {
     var (manifest, _) = await manifestClient.GetAsync(parse.GetValue(offlineOpt), ct);
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
     var channel = parse.GetValue(channelOpt)!;
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
     var pending = new List<(PluginInfo p, VersionInfo v)>();
     foreach (var i in state.On(target.target))
     {
@@ -211,9 +231,13 @@ root.Subcommands.Add(update);
 var uninstallArg = new Argument<string[]>("plugins") { Description = "Plugin ids to remove." };
 var uninstall = new Command("uninstall", "Remove installed plugins from a target.");
 uninstall.Arguments.Add(uninstallArg); uninstall.Options.Add(engineOpt); uninstall.Options.Add(projectOpt);
-uninstall.SetAction(parse =>
+uninstall.SetAction(async (parse, ct) =>
 {
-    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt));
+    // The same engine install and update choose. Without a catalogue on disk, the newest engine, as before.
+    Manifest? manifest = null;
+    try { (manifest, _) = await manifestClient.GetAsync(offline: true, ct); }
+    catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or InvalidDataException) { }
+    var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, settings.Channel);
     if (!Installer.IsWritable(target.target.Root) && !parse.GetValue(noElevate) && !Elevation.IsElevated())
     {
         var code = Elevation.RelaunchElevated(args);
@@ -298,9 +322,12 @@ login.SetAction(async (parse, ct) =>
     var account = await Handshake.SignInAsync(
         url => { Console.WriteLine($"  {url}"); if (openBrowser) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); },
         TimeSpan.FromMinutes(5), ct);
-    if (account is null) { Console.Error.WriteLine("  Nothing arrived in five minutes; nothing changed."); return 3; }
+    if (account is null) { Console.Error.WriteLine($"  {Handshake.TimedOutMessage}"); return 3; }
     entitlements.SignIn(account);
     Console.WriteLine($"  signed in as {account.Email}");
+    // The licence comes with the sign-in, as in the hub. Whatever the server says, the sign-in stands.
+    var fetched = await LicenceFor().RefreshAsync(force: true, ct);
+    if (fetched is LicenceFetchOutcome.Updated or LicenceFetchOutcome.Unchanged) Console.WriteLine($"  licence: {Paths.LicenceFile}");
     return 0;
 });
 root.Subcommands.Add(login);
@@ -310,11 +337,100 @@ logout.SetAction(_ =>
 {
     if (!entitlements.IsSignedIn) { Console.WriteLine("  not signed in"); return 0; }
     var who = entitlements.AccountLabel;
-    entitlements.SignOut();
+    entitlements.SignOut(); // the licence goes with it
     Console.WriteLine($"  signed out {who}");
     return 0;
 });
 root.Subcommands.Add(logout);
+
+// ── licence ───────────────────────────────────────────────────────────────
+// The signed licence paid plugins read (HUB_V2_NOTES.md, "The licence file"). A plugin calls `forge licence refresh`
+// when the Hub is not running and the file is more than a day old, then reads the file again.
+var licenceJsonOpt = new Option<bool>("--json") { Description = "Print it as JSON." };
+var licenceCmd = new Command("licence", "Show the licence on this computer: which paid tools it covers, until when, and for which account.");
+licenceCmd.Options.Add(licenceJsonOpt);
+licenceCmd.SetAction(async (parse, ct) =>
+{
+    var snap = LicenceFor().Snapshot();
+    // The paid tools in the cached list of tools (never the network), and whatever the licence lists.
+    Manifest? cached = null;
+    try { (cached, _) = await manifestClient.GetAsync(offline: true, ct); }
+    catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or InvalidDataException or IOException or System.Text.Json.JsonException) { }
+    var products = LicenceProducts(snap, cached);
+    if (parse.GetValue(licenceJsonOpt))
+    {
+        Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(LicenceJson(snap, products), new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        return 0;
+    }
+    Console.WriteLine($"  file: {Paths.LicenceFile}");
+    Console.WriteLine($"  account: {(entitlements.IsSignedIn ? $"{entitlements.AccountLabel} ({snap.AccountUid})" : "not signed in (forge login)")}");
+    if (snap.Payload is not { } p)
+    {
+        Console.WriteLine(snap.ServerOff ? "  no licence: licences are not switched on at Kovati yet." : "  no licence on this computer.");
+        return 0;
+    }
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    Console.WriteLine($"  issued {p.IssuedAt.ToLocalTime().ToString("d MMM yyyy HH:mm", inv)} · valid offline until {p.ValidUntil.ToLocalTime().ToString("d MMM yyyy HH:mm", inv)} · key {snap.Licence!.Envelope.Kid}{(snap.Licence.SignedWithDevKey ? " (development key)" : "")}{(p.Test ? " · test licence" : "")}");
+    if (snap.Check.LastSuccessAt is { } last) Console.WriteLine($"  last refreshed {last.ToLocalTime().ToString("d MMM yyyy HH:mm", inv)}");
+    if (products.Count == 0) Console.WriteLine("  covers no paid tools.");
+    foreach (var (id, l) in products)
+    {
+        var detail = l.Standing switch
+        {
+            LicenceStanding.OfflineGrace => $"offline, {l.DaysLeft} days left",
+            LicenceStanding.Expired when l.ClockBehind => "the clock is behind the licence: set the date, then `forge licence refresh`",
+            LicenceStanding.Expired => "past its 30 days offline: `forge licence refresh`",
+            _ => "",
+        };
+        var how = l.How is { Length: > 0 } h ? $"{h}{(l.Since is { } s ? " " + s.ToString("yyyy-MM-dd", inv) : "")}" : "";
+        Console.WriteLine($"  {id,-24} {l.Standing,-13} {how,-18} {(l.MaxMajor is { } m ? $"up to {m}.x" : ""),-9} {detail}");
+    }
+    return 0;
+});
+
+var licenceRefresh = new Command("refresh",
+    "Fetch the licence for the signed-in account now and store it if it is newer. Exit codes: 0 a current licence is on disk "
+    + "(fetched now, or the same one again); 4 not signed in, or the account was refused (the licence was removed); "
+    + "5 not refreshed now (offline, rate limited, server trouble, the file was held open): the file is as it was; "
+    + "7 the answer did not verify or was for another account: nothing stored; 8 licences are not switched on at Kovati yet.");
+licenceRefresh.Options.Add(licenceJsonOpt);
+licenceRefresh.SetAction(async (parse, ct) =>
+{
+    var outcome = await LicenceFor().RefreshAsync(force: true, ct);
+    var code = outcome switch
+    {
+        LicenceFetchOutcome.Updated or LicenceFetchOutcome.Unchanged => 0,
+        LicenceFetchOutcome.NotSignedIn or LicenceFetchOutcome.Refused => 4,
+        LicenceFetchOutcome.Invalid => 7,
+        LicenceFetchOutcome.Off => 8,
+        _ => 5,
+    };
+    var line = outcome switch
+    {
+        LicenceFetchOutcome.Updated => $"licence refreshed: {Paths.LicenceFile}",
+        LicenceFetchOutcome.Unchanged => $"licence is current: {Paths.LicenceFile}",
+        LicenceFetchOutcome.NotSignedIn => "not signed in (forge login); no licence",
+        LicenceFetchOutcome.Refused => "the account was refused; the licence was removed. Sign in again (forge login)",
+        LicenceFetchOutcome.EmailNotConfirmed => $"{FirebaseEntitlements.ConfirmEmailMessage} Nothing changed",
+        LicenceFetchOutcome.Invalid => "the answer did not verify, or was for another account; nothing changed",
+        LicenceFetchOutcome.Off => "licences are not switched on at Kovati yet; nothing changed",
+        LicenceFetchOutcome.RateLimited => "asked too often; try again later. Nothing changed",
+        LicenceFetchOutcome.WriteFailed => "the licence file is held open by another program; try again. Nothing changed",
+        LicenceFetchOutcome.Offline => "could not reach Kovati; the licence on disk is kept",
+        _ => "Kovati could not answer just now; the licence on disk is kept",
+    };
+    if (parse.GetValue(licenceJsonOpt))
+        Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { outcome = outcome.ToString(), exitCode = code, path = Paths.LicenceFile, message = line }));
+    else if (code == 0) Console.WriteLine($"  {line}");
+    else Console.Error.WriteLine($"  {line}");
+    return code;
+});
+licenceCmd.Subcommands.Add(licenceRefresh);
+
+var licencePath = new Command("path", "Print where the licence file is (the data folder, or FORGE_DATA_DIR).");
+licencePath.SetAction(_ => { Console.WriteLine(Paths.LicenceFile); return 0; });
+licenceCmd.Subcommands.Add(licencePath);
+root.Subcommands.Add(licenceCmd);
 
 var whoami = new Command("whoami", "Who this machine is signed in as, and what the account holds.");
 whoami.SetAction(async (parse, ct) =>
@@ -360,6 +476,60 @@ catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundExcep
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────
+// The licence service over this process's sign-in.
+LicenceService LicenceFor() => new(http, () => entitlements.Account, (_, ct) => entitlements.IdTokenAsync(ct));
+
+// Every paid tool the cached manifest knows, and every id the licence lists, each with its standing.
+static List<(string Id, ProductLicence Licence)> LicenceProducts(LicenceSnapshot snap, Manifest? manifest)
+{
+    var ids = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var p in manifest?.Plugins ?? []) if (p.IsPaid) ids.Add(p.Id);
+    foreach (var id in snap.Payload?.Products.Keys ?? Enumerable.Empty<string>()) ids.Add(id);
+    return ids.Select(id => (id, snap.For(id))).ToList();
+}
+
+static object LicenceJson(LicenceSnapshot snap, List<(string Id, ProductLicence Licence)> products)
+{
+    var p = snap.Payload;
+    return new
+    {
+        path = Paths.LicenceFile,
+        exists = File.Exists(Paths.LicenceFile),
+        account = snap.AccountUid,
+        valid = p is not null,
+        serverOff = snap.ServerOff,
+        kid = p is null ? null : snap.Licence!.Envelope.Kid,
+        devKey = p is null ? (bool?)null : snap.Licence!.SignedWithDevKey,
+        test = p?.Test,
+        issuedAt = p?.IssuedAt,
+        offlineUntil = p?.OfflineUntil,
+        validUntil = p?.ValidUntil,
+        lastRefreshedAt = snap.Check.Sub == snap.AccountUid ? snap.Check.LastSuccessAt : null,
+        lastOutcome = snap.Check.Sub == snap.AccountUid ? snap.Check.LastOutcome?.ToString() : null,
+        products = products.Select(x => new
+        {
+            id = x.Id,
+            standing = x.Licence.Standing.ToString(),
+            how = x.Licence.How,
+            since = x.Licence.Since?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            maxMajor = x.Licence.MaxMajor,
+            test = x.Licence.Test,
+            daysLeft = x.Licence.DaysLeft,
+            clockBehind = x.Licence.ClockBehind,
+        }),
+    };
+}
+
+// What the free-tier rules read for a plain `forge install`: the account's licensed plugins (GET me `licensed`, and what
+// the licence on this computer lists as current) and the account service's offers (GET catalogue, kept a day).
+async Task<AccessInputs> AccessInputsAsync(string engineVersion, string channel, IReadOnlySet<string> owned, bool offline, CancellationToken ct) =>
+    new()
+    {
+        Engine = engineVersion, Channel = channel, Owned = owned,
+        Licensed = entitlements.IsSignedIn ? FreeTiers.LicensedNow(await entitlements.LicensedAsync(ct), LicenceFor().Snapshot(), owned) : null,
+        Offers = await AccountCatalogue.GetAsync(http, offline, ct),
+    };
+
 async Task<IReadOnlySet<string>> OwnedOrEmptyAsync(CancellationToken ct)
 {
     if (!entitlements.IsSignedIn) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -371,10 +541,22 @@ async Task<IReadOnlySet<string>> OwnedOrEmptyAsync(CancellationToken ct)
     }
 }
 
-static (InstallTarget target, EngineInstall? engine) ResolveTarget(string? engineSpec, string? project)
+// Without --engine or --project, a catalogue says which engines there are builds for, and the newest of those is used:
+// the engine the hub's window opens on. With a newer engine installed beside it, a line says so.
+static (InstallTarget target, EngineInstall? engine) ResolveTarget(string? engineSpec, string? project, Manifest? manifest = null, string channel = Settings.Stable)
 {
     if (!string.IsNullOrEmpty(project))
         return (InstallTarget.Project(project), null);
+    if (string.IsNullOrWhiteSpace(engineSpec) && manifest is not null)
+    {
+        var found = EngineLocator.Find();
+        if (EngineChoice.Default(found, manifest, channel) is { } best)
+        {
+            if (best != found[0])
+                Console.Error.WriteLine($"  The plugins have no builds for UE {found[0].Version} yet, so this uses UE {best.FullVersion}. Name another engine with --engine.");
+            return (InstallTarget.Engine(best), best);
+        }
+    }
     var engine = EngineLocator.Resolve(engineSpec)
                  ?? throw new InvalidOperationException(engineSpec is null ? "No Unreal Engine installation found." : $"No engine matches '{engineSpec}'. Run `forge engines`.");
     return (InstallTarget.Engine(engine), engine);

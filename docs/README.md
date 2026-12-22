@@ -5,10 +5,10 @@ question is.
 
 | Page | What's in it |
 |---|---|
-| [PLUGINS.md](PLUGINS.md) | Every Forge set: its goal, its current features, its honest status, and every member plugin with a link to its repository. |
+| [PLUGINS.md](PLUGINS.md) | Every Forge set: its goal, its current features, its honest status, and its member plugins. Links to their repositories are in DISTRIBUTION.md. |
 | [DISTRIBUTION.md](DISTRIBUTION.md) | What **open**, **Fab** and **paid** mean, who is behind each, and the full per-plugin table. |
 | [GETTING-STARTED.md](GETTING-STARTED.md) | Install the hub, create an account, get your first Forge set into a project. |
-| [ACCOUNTS.md](ACCOUNTS.md) | The account system in depth: sign-in flow, what the hub and CLI show, Fab linking, emulator variables. |
+| [ACCOUNTS.md](ACCOUNTS.md) | The account system in depth: sign-in flow, what the hub and CLI show, the licence, emulator variables. |
 | [PLAYABLE-OPS.md](PLAYABLE-OPS.md) | The thinking behind the tools: the playable gap, two-speed content, graduation, and people and agents as equal clients. The short version of the [whitepaper](https://kovati.dev/whitepaper). |
 | [MANIFESTO.md](MANIFESTO.md) | The same thinking as a manifesto. Fourteen short points. |
 
@@ -27,7 +27,8 @@ and the tools are made and used daily in our own game, Colony: New Origins.
 The full picture, with films of every tool, is on
 [kovati.dev](https://kovati.dev). Every plugin is
 **open** (source here, free), **Fab** (free, source stays private) or
-**paid** (bought through [the account app](https://app.kovati.dev)) — never
+**paid** (bought through [the account app](https://app.kovati.dev); TerrainForge
+and SkinForge also run free as Lite) — never
 a fourth thing, and decided per plugin, not per project. See
 [DISTRIBUTION.md](DISTRIBUTION.md) for why each one landed where it did.
 
