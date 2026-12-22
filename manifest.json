@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-20T20:37:24Z",
+  "generatedAt": "2026-12-01T19:33:41Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -24,6 +24,7 @@
         "MotionForge",
         "MotionForgeKimodo",
         "MotionForgeKimodoToolset",
+        "MotionForgeMeshy",
         "MotionForgeQuality",
         "MotionForgeQualityToolset",
         "MotionForgeToolset",
@@ -105,6 +106,8 @@
       "name": "TerrainForge",
       "members": [
         "TerrainForge",
+        "TerrainForgeMaterial",
+        "TerrainForgeMaterialToolset",
         "TerrainForgeToolset"
       ]
     },
@@ -911,6 +914,30 @@
       "source": "https://github.com/AutomationForgeHQ/MeshForge",
       "versions": [
         {
+          "version": "0.3.4",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforge-v0.3.4/MeshForge-0.3.4-UE5.8-Win64.zip",
+          "size": 1538008,
+          "sha256": "1bba591ba3956bdd50cb5a2fb96aedd79410e01eeaf7904e90528bd36cab585a",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforge-v0.3.4/MeshForge-0.3.4-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T19:24:04Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforge-v0.3.4"
+        },
+        {
+          "version": "0.3.3",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforge-v0.3.3/MeshForge-0.3.3-UE5.8-Win64.zip",
+          "size": 1533081,
+          "sha256": "fca897fc235ebe7d81139db33203bdf2165178fd93ae3b840dbae2dfa0e9a8ec",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforge-v0.3.3/MeshForge-0.3.3-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:51:33Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforge-v0.3.3"
+        },
+        {
           "version": "0.3.2",
           "engine": "5.8",
           "platform": "Win64",
@@ -985,8 +1012,13 @@
       ],
       "changelog": [
         {
+          "version": "0.3.4",
+          "date": "2026-12-01",
+          "body": "### Added\n- **Post steps that file a result instead of importing it.** A step can now save what it made - an\n  assembled scene with several parts, for example - next to the take, without replacing the mesh\n  the definition imported. The Stages tab shows where the file is. MeshForgeCloud's Meshy Auto Split\n  is the first step that works this way.\n- **A post step knows what the take was made from.** Steps now receive the source take's model and\n  triangle count, so a step can refuse a take its vendor will not accept before anything is sent.\n\n### Compatibility\n- Changes MeshForge's public headers. Add-ons built against MeshForge 0.3.3 or earlier must be\n  updated with it: MeshForgeCloud 0.5.0, MeshForgeGarment 0.3.1, MeshForgeGarmentMetaHuman 0.1.1,\n  MeshForgeTrellis and the MeshForge toolsets, all released together."
+        },
+        {
           "version": "0.3.3",
-          "date": null,
+          "date": "2026-12-01",
           "body": "### Fixed\n- A post step that turns one skeletal mesh into another (such as Parametric outfit) no longer hides the original static mesh from the steps after it, so a clothing item made later in the chain gets its pickup mesh and icon again."
         },
         {
@@ -1031,6 +1063,18 @@
       ],
       "source": null,
       "versions": [
+        {
+          "version": "0.5.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgecloud-v0.5.0/MeshForgeCloud-0.5.0-UE5.8-Win64.zip",
+          "size": 701692,
+          "sha256": "4058612598bde594e9d516182d1c0f34db189e96c0657da500de23f99edbdaba",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgecloud-v0.5.0/MeshForgeCloud-0.5.0-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T19:14:15Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgecloud-v0.5.0"
+        },
         {
           "version": "0.4.0",
           "engine": "5.8",
@@ -1094,6 +1138,11 @@
       ],
       "changelog": [
         {
+          "version": "0.5.0",
+          "date": "2026-12-01",
+          "body": "### Added\n- **Nine ready-made workflows.** `MeshForge.Cloud.CreateWorkflowTemplates` adds Mesh Workflow assets\n  for refining a reference, four-view props, fixing one view, optimising a take, repairing UVs,\n  fresh UVs then a repaint, a textured interactive prop, a playable creature and a dense hero\n  source. Applying one sets up a definition; it never generates, uploads or imports on its own.\n- **Meshy Auto Split.** Splits a Meshy take into named, textured parts and saves the assembled scene\n  next to the take, without replacing the imported mesh. Import the scene to get one mesh per part\n  in shared coordinates, ready for a hinge.\n- **Meshy creatures.** `MeshForge.Meshy.RiggingCheck` (1 credit) says whether a take can be rigged\n  and why not; `MeshForge.Meshy.Rig` (5 credits) rigs a biped or quadruped and returns walk and run\n  clips on the same skeleton.\n- **Tripo creature walk cycles.** `MeshForge.Tripo.CreatureLocomotion` applies Tripo's walk or march\n  preset to an existing quadruped, hexapod, octopod, serpentine or aquatic rig (10 credits).\n- **Tripo parts.** Segment a Tripo take into parts, complete or repaint chosen parts, and save the\n  result as a GLB in the project.\n- **Refine a reference picture with Meshy.** Edit the chosen picture from a prompt, keeping its\n  shape and angle, before building the mesh.\n- **Tripo multi-view.** Four views of one object from a single picture, and an edit of chosen views.\n- **Post steps: Meshy UV Unwrap, Tripo Retopology (with optional UV unwrap) and Tripo Smart UV.**\n  Each shows its cost and needs approval before uploading the mesh.\n- **Tripo H3.5 Preview**, off by default: choose it only if your Tripo account can use it.\n- **Tripo chat_image_2.5.** Two new picture models, `chat_image_2.5_flare` (faster) and\n  `chat_image_2.5_sunburst` (keeps the untouched parts of an edited picture closest to the\n  original), for drawing from words and from existing pictures.\n- **Tripo image `quality` and `background`.** `quality` on chat_image_2 (low, medium, high) and the\n  2.5 models (adding xhigh and max); `background` (auto, opaque, transparent) on the 2.5 models,\n  with transparent delivered as PNG. Both are left unsent unless you choose them, so existing\n  recipes draw exactly as before, and a combination Tripo would refuse or ignore is greyed out and\n  stopped before anything is sent. Tripo publishes no price for the 2.5 models or the higher\n  quality tiers, so the estimate says the cost is unknown and the task's real charge is recorded.\n- **Meshy `auto_polycount`.** On the Smart lowpoly pipeline with T2.5 and one picture, Meshy can\n  choose the triangle count itself. Off by default; while it is on, the polygon budget is not sent.\n  Other models and text-only requests are refused before submission. The price is unchanged.\n\n### Changed\n- **Meshy 7.1 geometry.** High and Ultra now build on Meshy 7.1 when the geometry model is left\n  unpinned; Ultra adds 2K geometry on a single picture. The estimates follow Meshy's published rates\n  (8K texturing adds 15 credits, so Ultra is now 40). A saved Meshy 7 recipe keeps its pin.\n- **Smart Topology on T2.5.** A target up to 30,000 polygons for words and a single picture\n  (T2 stays at 15,000). Multi-picture requests are refused before anything is sent, and options\n  that only belong to standard generation are no longer sent with a Smart Topology request.\n- **Texture choices are independent.** The texture model and resolution are chosen apart from the\n  geometry, and combinations Meshy does not accept are refused before submission, not after paying.\n- **Tripo's Gemini picture models are gone from new recipes.** Tripo no longer lists\n  gemini-2.5-flash, gemini-3-pro or gemini-3.1-flash. A saved recipe that names one still opens,\n  but stops before sending with the model to choose instead (banana, banana_pro or banana2).\n- **Meshy Rig and Rig Check say what they accept.** The console help now states Meshy's limit of\n  380,000 triangles and that biped and quadruped rigs are both supported. A task ID carries no\n  triangle count, so remesh a standard take to 300,000 or fewer before rigging it.\n\n### Fixed\n- **Tripo's retired models.** Tripo retired H2.5 geometry, texture v2.5 and the chat_image_1 and\n  1.5 reference presets on 1 December 2026. New recipes no longer offer them; a saved recipe that\n  pins one still opens, but stops with a message to choose a replacement instead of sending a job\n  Tripo will refuse.\n- **Tripo's new texture defaults are shown as they are.** An omitted texture version and the v3.0\n  alias now run Texture v3.5 with delight off at Tripo; the step's offer and estimate say so.\n- **A retexture is never paid for twice.** Tripo keeps a task's files for at most seven days.\n  Before retexturing an unchanged take, MeshForge checks the original task with a read-only lookup\n  and, if the task is confirmed gone, sends the local GLB instead. A denied or unclear lookup stops\n  without sending anything billable, and a timeout or unclear acceptance after a paid submission\n  never triggers a second one.\n- **A brief Meshy outage no longer fails a generation.** When Meshy answers a new task with 503\n  because it cannot load the account for a moment, MeshForge sends it again up to three times\n  (after 2, 4 and 8 seconds) without holding the editor. Meshy creates no task on a 503, so this\n  never pays twice; every other failure is still reported rather than resent.\n- **Tripo results from every Tripo host are saved.** Saving a creature animation or a part mesh\n  accepted only links on `cdn.tripo3d.ai`, so a finished result served from another Tripo host\n  (such as `openapi-dl.data.tripo3d.com`) was refused and not saved. Any `https` link on\n  `tripo3d.ai` or `tripo3d.com` is now accepted, judged by its host; anything else is still refused.\n- **Meshy rig files are saved into the project.** `MeshForge.Meshy.SaveRigArtifact` downloads the\n  rigged character or a walk/run clip to `Saved/MeshForge/MeshyRig/<rig-task-id>/`, checks it is a\n  real FBX or GLB, prints the saved path and never overwrites an earlier download. It used to open\n  the link in your browser, so the file landed in the browser's Downloads folder. The old name,\n  `OpenRigArtifact`, still works and now saves the same way.\n- **Tripo edit multi-view keeps what it paid for.** The step read Tripo's answer in the wrong place\n  and wanted all four views back, so a successful edit was charged and then reported as failed. It\n  now takes only the views you edited and leaves the others exactly as they were.\n\n### Compatibility\n- Needs MeshForge 0.3.4. Update the two together.\n\n### Known issues\n- Tripo Retopology, Smart UV and retexturing a local mesh upload a GLB of at most 20 MiB. A take\n  with 4K textures is usually larger; those steps refuse it before anything is sent.\n- Tripo creature walk cycles start from a Tripo Auto Rig task made outside MeshForge. When Tripo's\n  task record leaves out the rig type, add `ATTEST_RIG` after checking your rig request."
+        },
+        {
           "version": "0.4.0",
           "date": "2026-11-19",
           "body": "### Added\n- **Aholo Lux3D, a third hosted provider.** Mesh generation on `G1` and `G1-Turbo` - from one\n  picture, from up to 32 views (`imgs`), or from words with a `style` - with `faceCount`,\n  `enablePbr`, `aiPredictSize` and `customSize` under the vendor's own names. G1-Turbo is listed at\n  1 credit (about 1.5 cents), the cheapest mesh in the plugin by far. Its key goes on the Keys page\n  beside Meshy's and Tripo's.\n- **Two Lux3D picture pipelines**: `multimodal-to-image` for a reference picture from words, a\n  picture or both, and `image-to-four-view`, which turns one picture into four views of the same\n  object for multi-view reconstruction.\n- **Two Lux3D post steps that work on any mesh**, a Meshy or Tripo take or one modelled in the\n  project: `mesh-retopology` (a face budget, quad edge flow, and a bake of base colour, metallic and\n  roughness) and `material-transfer` (repaint from a picture).\n- **Tripo Texture v3.5**, on both Tripo steps. The generators gain **texture_version**, which pins\n  the texture model independently of the model that builds the shape; the retexture step gains the\n  same choice as **model**, where it had v3.0 hard-coded. Left alone both are unsent and the vendor\n  derives them, so an existing definition keeps producing exactly what it produced.\n- **`delight`** - take the reference picture's own lighting out before painting from it, on by the\n  vendor's default. Read only by v3.5, so it is greyed out and unsent on the older texture models\n  rather than left looking applied.\n- **`texture_quality: fast`** - the fastest tier, same texture size and **the same credits** as\n  standard; what it buys is time. It exists only on v3.5, and asking for it elsewhere is refused\n  here - by the step and again by the provider - because Tripo refuses it too rather than painting\n  at standard and charging for it. The retexture step's cost line now names the tier and the texture\n  model it will send.\n\n### Compatibility\n- Needs MeshForge 0.3.2 for `material-transfer` to paint from the definition's main picture. A picture\n  chosen in the step works either way.\n\n### Known issues\n- Lux3D has no seed, and its generation, retopology bake and material transfer return no normal map.\n- Pictures and meshes are uploaded to Aholo, whose terms allow model training on uploads and generated\n  outputs. Read its terms before sending work you cannot share; the README summarizes them."
@@ -1131,13 +1180,13 @@
       "source": null,
       "versions": [
         {
-          "version": "0.2.1",
+          "version": "0.3.1",
           "engine": "5.8",
           "platform": "Win64",
           "channel": "stable",
-          "sha256": "6cc3c2242a4017867bfdac6fab44eaa29c5f336634eb3fb8fcaa364fbcbc7c59",
-          "size": 732941,
-          "releasedAt": "2026-10-04T22:33:31Z",
+          "sha256": "23549608964d063839f7b4a10e282f6f0496a2630739fd678e3bda2fdb021556",
+          "size": 833623,
+          "releasedAt": "2026-12-01T19:30:53Z",
           "url": null,
           "symbols": null,
           "notes": null
@@ -1145,8 +1194,13 @@
       ],
       "changelog": [
         {
+          "version": "0.3.1",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
+        {
           "version": "0.3.0",
-          "date": null,
+          "date": "2026-12-01",
           "body": "### Added\n- **MeshForge Garment for MetaHuman comes with this plugin.** It turns one wrapped garment into a parametric outfit that fits any body made with the MetaHuman sliders.\n- **Garment Outfit:** an ordered list of garments on one body, fitted as fixed layers with no simulation. Each garment is pushed off the body and off everything beneath it, a tucked garment is pressed under the next one first, and each comes out as its own skeletal mesh with repaired weights.\n- **Test tab** in the Garment Studio: see each stage of the wrap and play the result on a built-in skin test or any animation of the skeleton, with the transferred, welded or repaired weights. Nothing is saved.\n- **Clearance Solver** on the fit step, off by default: one soft push per vertex, then relax passes, so nothing is left inside the body with less crease damage.\n- Two experimental options on the wardrobe skinning step, both off by default: **Weld For Weights** solves across UV seams, so an AI-made garment is no longer thousands of pieces, and **Repair Steep Weights** re-solves vertices whose weights change too fast along an edge."
         },
         {
@@ -1181,11 +1235,29 @@
         "MeshWeightRemap"
       ],
       "source": null,
-      "versions": [],
+      "versions": [
+        {
+          "version": "0.1.1",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "sha256": "80d5c62e2aeb612ac3446c7aa98102f2e23d396e074d5d9020568e4166184074",
+          "size": 159900,
+          "releasedAt": "2026-12-01T19:21:22Z",
+          "url": null,
+          "symbols": null,
+          "notes": null
+        }
+      ],
       "changelog": [
         {
+          "version": "0.1.1",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
+        {
           "version": "0.1.0",
-          "date": null,
+          "date": "2026-12-01",
           "body": "### Added\n- **Parametric outfit**, a MeshForge post step after wardrobe skinning. One wrapped garment becomes one skeletal mesh with a morph per MetaHuman body slider, plus a resizable outfit asset, a wardrobe item and a fit record. It fits bodies made with the MetaHuman sliders within about 1.3 cm of Epic's own fit, measured on bodies it was not made from.\n- Moving a face rig onto a changed body without the cloud, so a resized MetaHuman keeps its own face.\n\n### Known issues\n- Experimental. Not tested in a packaged build.\n- MetaHumans that were not made with the body sliders (rigged or scanned people) miss by 2.5\u20133.8 cm and need a per-person correction. On a plain Blueprint the outfit only fits through the Narrative wardrobe route; outside it the morph weights stay at zero.\n- A garment cut for one body type keeps that cut (a women's suit stays a women's suit on a masculine body)."
         }
       ]
@@ -1198,12 +1270,42 @@
       "dependencies": [
         "MeshForgeGarmentMetaHuman"
       ],
-      "source": null,
-      "versions": [],
-      "changelog": [
+      "source": "https://github.com/AutomationForgeHQ/MeshForgeGarmentMetaHumanToolset",
+      "versions": [
+        {
+          "version": "0.1.1",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgegarmentmetahumantoolset-v0.1.1/MeshForgeGarmentMetaHumanToolset-0.1.1-UE5.8-Win64.zip",
+          "size": 69653,
+          "sha256": "868ae30f0b1476687c9534c285866edadc0cf9215c07250868635e5a900befcb",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgegarmentmetahumantoolset-v0.1.1/MeshForgeGarmentMetaHumanToolset-0.1.1-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T19:33:04Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgegarmentmetahumantoolset-v0.1.1"
+        },
         {
           "version": "0.1.0",
-          "date": null,
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgegarmentmetahumantoolset-v0.1.0/MeshForgeGarmentMetaHumanToolset-0.1.0-UE5.8-Win64.zip",
+          "size": 68475,
+          "sha256": "39d86df68224bf681de87caa5de1e3c502cf2071dde7b82262e9dadf02a9e2b0",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgegarmentmetahumantoolset-v0.1.0/MeshForgeGarmentMetaHumanToolset-0.1.0-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T14:01:57Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgegarmentmetahumantoolset-v0.1.0"
+        }
+      ],
+      "changelog": [
+        {
+          "version": "0.1.1",
+          "date": "2026-12-01",
+          "body": "### Fixed\n- The toolset now reports its version from the plugin descriptor, so an agent is always told the\n  version that is installed. It was written into the code and would have gone stale on the next update.\n\n### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
+        {
+          "version": "0.1.0",
+          "date": "2026-12-01",
           "body": "### Added\n- Agent tools for MeshForge Garment for MetaHuman: make one wrapped garment into a parametric outfit, fit it to characters, and put it on them.\n\n### Compatibility\n- Needs MeshForgeGarmentMetaHuman 0.1.0."
         }
       ]
@@ -1219,6 +1321,30 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/MeshForgeGarmentToolset",
       "versions": [
+        {
+          "version": "0.2.1",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgegarmenttoolset-v0.2.1/MeshForgeGarmentToolset-0.2.1-UE5.8-Win64.zip",
+          "size": 129234,
+          "sha256": "c6d159c64b73d39afaaadc2437bf2fbefec7f7098d5d97b54d3b459f897551e9",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgegarmenttoolset-v0.2.1/MeshForgeGarmentToolset-0.2.1-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T19:17:07Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgegarmenttoolset-v0.2.1"
+        },
+        {
+          "version": "0.2.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgegarmenttoolset-v0.2.0/MeshForgeGarmentToolset-0.2.0-UE5.8-Win64.zip",
+          "size": 129185,
+          "sha256": "cdd97ac8baacdfe90425a5746880c038bde9b260e31b3a80e72e274d554bfa56",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgegarmenttoolset-v0.2.0/MeshForgeGarmentToolset-0.2.0-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:54:13Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgegarmenttoolset-v0.2.0"
+        },
         {
           "version": "0.1.1",
           "engine": "5.8",
@@ -1246,8 +1372,13 @@
       ],
       "changelog": [
         {
+          "version": "0.2.1",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
+        {
           "version": "0.2.0",
-          "date": null,
+          "date": "2026-12-01",
           "body": "### Added\n- An agent tool to fit a Garment Outfit (FitGarmentOutfit), and access to the Garment Studio's Test tab from the command route.\n\n### Compatibility\n- Needs MeshForgeGarment 0.3.0."
         },
         {
@@ -1272,6 +1403,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/MeshForgeToolset",
       "versions": [
+        {
+          "version": "0.3.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetoolset-v0.3.2/MeshForgeToolset-0.3.2-UE5.8-Win64.zip",
+          "size": 197307,
+          "sha256": "cd426e949816ccc548d510d6d8a6a9bd517f92105e72e694116752f8b65ccd73",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetoolset-v0.3.2/MeshForgeToolset-0.3.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T19:08:40Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgetoolset-v0.3.2"
+        },
         {
           "version": "0.3.1",
           "engine": "5.8",
@@ -1347,6 +1490,11 @@
       ],
       "changelog": [
         {
+          "version": "0.3.2",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
+        {
           "version": "0.3.1",
           "date": "2026-10-04",
           "body": "### Changed\n- Copyright and licence notices now name Bojan Andrejek / MetaWorx LLC. It is still Apache 2.0, and nothing about how you may use it changed."
@@ -1389,6 +1537,18 @@
       "source": null,
       "versions": [
         {
+          "version": "0.0.4",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetrellis-v0.0.4/MeshForgeTrellis-0.0.4-UE5.8-Win64.zip",
+          "size": 293051,
+          "sha256": "af3ae5568c49fa9ed0d28d09e28c8dc2c8ab4bfd7426cea182a03e7121d6dd35",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetrellis-v0.0.4/MeshForgeTrellis-0.0.4-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T19:26:52Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgetrellis-v0.0.4"
+        },
+        {
           "version": "0.0.3",
           "engine": "5.8",
           "platform": "Win64",
@@ -1427,6 +1587,11 @@
       ],
       "changelog": [
         {
+          "version": "0.0.4",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
+        {
           "version": "0.0.3",
           "date": "2026-09-21",
           "body": "### Compatibility\n- Rebuilt against MeshForge 0.3.0, which it now needs. The 0.0.2 build was compiled against the\n  previous MeshForge and is not compatible with the new one. No change to what it does."
@@ -1453,6 +1618,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/MeshForgeTrellisToolset",
       "versions": [
+        {
+          "version": "0.0.5",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetrellistoolset-v0.0.5/MeshForgeTrellisToolset-0.0.5-UE5.8-Win64.zip",
+          "size": 98809,
+          "sha256": "2be9676eae6ba7079c81a4456f3d6bb280d1f6143d78fe471567ca0b019854d6",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/meshforgetrellistoolset-v0.0.5/MeshForgeTrellisToolset-0.0.5-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T19:11:19Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/meshforgetrellistoolset-v0.0.5"
+        },
         {
           "version": "0.0.4",
           "engine": "5.8",
@@ -1503,6 +1680,11 @@
         }
       ],
       "changelog": [
+        {
+          "version": "0.0.5",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MeshForge 0.3.4, whose public headers changed. Needs MeshForge 0.3.4; update the two\n  together."
+        },
         {
           "version": "0.0.4",
           "date": "2026-10-04",
@@ -1841,6 +2023,18 @@
       "source": "https://github.com/AutomationForgeHQ/MotionForge",
       "versions": [
         {
+          "version": "0.4.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforge-v0.4.2/MotionForge-0.4.2-UE5.8-Win64.zip",
+          "size": 2030148,
+          "sha256": "8d0fdffdd20e9bc05809d120171c4b5f0444be2b97aff4647c4bfe66d3a161a5",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforge-v0.4.2/MotionForge-0.4.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:24:21Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforge-v0.4.2"
+        },
+        {
           "version": "0.4.1",
           "engine": "5.8",
           "platform": "Win64",
@@ -1940,8 +2134,8 @@
       "changelog": [
         {
           "version": "0.4.2",
-          "date": null,
-          "body": "### Fixed\n- Previewing a take on a character whose provider mesh has no skeleton (for example a copied mesh whose skeleton was left behind) now stops with a message that names the mesh and says how to fix it, instead of crashing the editor."
+          "date": "2026-12-01",
+          "body": "### Added\n- Works with the new optional MotionForge Meshy provider (0.1.0, experimental). Existing workflows do not need it.\n- Compare takes on the same playback clock, including clips from another shot. Hide comparison takes when you want to work on one character.\n- With MotionForge Quality 0.2.0, preview and save Repair and Fine Tuning versions beneath the original take. Reopen the selected version with its solve body and editable contacts, without replacing the original animation.\n\n### Fixed\n- A provider mesh with a missing skeleton now reports the affected mesh instead of crashing the editor.\n- Timeline scrubbing updates the pose while dragging. Returning from Repair restores the live Fine Tuning base; the viewport also supports middle-drag orbit panning.\n- Deleting take history now asks for confirmation before permanent removal.\n\n### Compatibility\n- Unreal Engine 5.8, Windows editor. The provider interface and take history changed: update MotionForge Kimodo to 0.5.2, MotionForge Uthana to 0.2.2, MotionForge Toolset to 0.3.2 and MotionForge Quality to 0.2.0 together with this release."
         },
         {
           "version": "0.4.1",
@@ -1995,6 +2189,18 @@
       ],
       "source": null,
       "versions": [
+        {
+          "version": "0.5.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgekimodo-v0.5.2/MotionForgeKimodo-0.5.2-UE5.8-Win64.zip",
+          "size": 756638,
+          "sha256": "60c2f8ebd3cc7057d015c619b91d88801912c92ff0cbe8180d3f8ebf0aa04659",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgekimodo-v0.5.2/MotionForgeKimodo-0.5.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:13:53Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforgekimodo-v0.5.2"
+        },
         {
           "version": "0.5.1",
           "engine": "5.8",
@@ -2107,8 +2313,8 @@
       "changelog": [
         {
           "version": "0.5.2",
-          "date": null,
-          "body": "### Changed\n- The model stays loaded between jobs. A fresh prompt took 30 to 36 seconds on an RTX 5080 laptop and now takes 3.0 to 3.6 seconds in the runner, including the first job after a start. The take is identical to one from a fresh process with the same seed. If the resident worker cannot start, the job runs the old way.\n\n### Fixed\n- The demo no longer loads a second 16 GB text encoder when it starts before the encoder service is ready. The container now uses about 17 GB instead of up to 29 GB.\n\n### Compatibility\n- The runner changed, so existing images read Drifted and need a rebuild."
+          "date": "2026-12-01",
+          "body": "### Changed\n- The model stays loaded between jobs. A fresh prompt took 30 to 36 seconds on an RTX 5080 laptop and now takes 3.0 to 3.6 seconds in the runner, including the first job after a start. The take is identical to one from a fresh process with the same seed. If the resident worker cannot start, the job runs the old way.\n\n### Fixed\n- The demo no longer loads a second 16 GB text encoder when it starts before the encoder service is ready. The container now uses about 17 GB instead of up to 29 GB.\n\n### Compatibility\n- Needs MotionForge 0.4.2.\n- Runner 1.2: a local runner reads Drifted and rebuilds once; the cloud image for rented GPUs is republished as 1.2."
         },
         {
           "version": "0.5.1",
@@ -2291,9 +2497,9 @@
       ]
     },
     {
-      "id": "MotionForgeQuality",
+      "id": "MotionForgeMeshy",
       "set": "motionforge",
-      "role": "addon",
+      "role": "provider",
       "distribution": "fab",
       "dependencies": [
         "MotionForge"
@@ -2301,43 +2507,55 @@
       "source": null,
       "versions": [
         {
-          "version": "0.1.2",
-          "engine": "5.8",
-          "platform": "Win64",
-          "channel": "stable",
-          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgequality-v0.1.2/MotionForgeQuality-0.1.2-UE5.8-Win64.zip",
-          "size": 160289,
-          "sha256": "dc3b3e5169c1241356208efd1c5b0a21910cc12be1d14ed71792e687fb2b4868",
-          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgequality-v0.1.2/MotionForgeQuality-0.1.2-UE5.8-Win64-symbols.zip",
-          "releasedAt": "2026-09-22T12:57:51Z",
-          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforgequality-v0.1.2"
-        },
-        {
-          "version": "0.1.1",
-          "engine": "5.8",
-          "platform": "Win64",
-          "channel": "stable",
-          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgequality-v0.1.1/MotionForgeQuality-0.1.1-UE5.8-Win64.zip",
-          "size": 159103,
-          "sha256": "d37704d56dc0f7470757c9c4237f605a27bf1052cb24f17efab2e5207de9b376",
-          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgequality-v0.1.1/MotionForgeQuality-0.1.1-UE5.8-Win64-symbols.zip",
-          "releasedAt": "2026-09-08T11:30:15Z",
-          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforgequality-v0.1.1"
-        },
-        {
           "version": "0.1.0",
           "engine": "5.8",
           "platform": "Win64",
           "channel": "stable",
-          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgequality-v0.1.0/MotionForgeQuality-0.1.0-UE5.8-Win64.zip",
-          "size": 158584,
-          "sha256": "3ab29b271519fb45dfe270be6fc14ac5bcca00d445909d259dde1f747998ce27",
-          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgequality-v0.1.0/MotionForgeQuality-0.1.0-UE5.8-Win64-symbols.zip",
-          "releasedAt": "2026-08-28T11:08:26Z",
-          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforgequality-v0.1.0"
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgemeshy-v0.1.0/MotionForgeMeshy-0.1.0-UE5.8-Win64.zip",
+          "size": 126432,
+          "sha256": "b4f7cfce437c8cfb84f79ab97b79acf744714f9143aa2eb4490bc2d5975ffaf8",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgemeshy-v0.1.0/MotionForgeMeshy-0.1.0-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:17:52Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforgemeshy-v0.1.0"
         }
       ],
       "changelog": [
+        {
+          "version": "0.1.0",
+          "date": "2026-12-01",
+          "body": "### Added\n- First opt-in preview of Meshy Prime text-to-motion. Generate a paid take, bring in the animation FBX, and retarget it through MotionForge onto the chosen character.\n- Meshy setup uses a Meshy API key, a compatible source rig and an Unreal IK Retargeter. Generation spends Meshy credits; replaying a saved clip does not.\n\n### Compatibility\n- Unreal Engine 5.8 Windows editor, MotionForge 0.4.2, IKRig and PythonScriptPlugin.\n- One live four-second Prime take imported and played in PIE on Quinn, Manny, a CC5 astronaut and an assembled MetaHuman body. This is a humanoid playback test, not proof of clean contacts, arbitrary rigs or creature motion."
+        }
+      ]
+    },
+    {
+      "id": "MotionForgeQuality",
+      "set": "motionforge",
+      "role": "addon",
+      "distribution": "paid",
+      "dependencies": [
+        "MotionForge"
+      ],
+      "source": null,
+      "versions": [
+        {
+          "version": "0.2.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "sha256": "349f7a58b37e7deb8901947e3a2ec37d92472517d0b9a611b8397ae6757f1694",
+          "size": 698693,
+          "releasedAt": "2026-12-01T13:15:58Z",
+          "url": null,
+          "symbols": null,
+          "notes": null
+        }
+      ],
+      "changelog": [
+        {
+          "version": "0.2.0",
+          "date": "2026-12-01",
+          "body": "**MotionForge Quality becomes a paid add-on with this release**, bought once in your Kovati account with updates up to 2.0. Version 0.1.2 was free and stays yours. The Quality Toolset stays free.\n\n### Added\n- Repair against the selected target body or retargeted visual mesh, with clearance checks for limbs, fitted clothing, gloves and fingers. Review a candidate before saving it as a separate animation.\n- Detect planted steps and sustained hand contacts. Edit contact windows and fades, position or rotate hand IK targets, and fine-tune finger curl and thumb pose independently.\n- Compare the original, repair and fine-tune versions. Save revisions under the existing take, and reopen the saved solve body and editable contact tracks.\n- Preview individual repair stages, with support for foot planting and motion-curve smoothing. The editor reports blocked repairs rather than silently saving a bad result.\n\n### Compatibility\n- Use with MotionForge 0.4.2 and, for agent tools, MotionForge Quality Toolset 0.2.0. Unreal Engine 5.8 Windows editor is the release target.\n\n### Known issues\n- Local benchmarks cover planted-foot drift and protected hand contacts on specific clips. They do not guarantee clipping-free output on every character or outfit. Inspect the result on the actual target body before use."
+        },
         {
           "version": "0.1.2",
           "date": "2026-09-22",
@@ -2365,6 +2583,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/MotionForgeQualityToolset",
       "versions": [
+        {
+          "version": "0.2.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgequalitytoolset-v0.2.0/MotionForgeQualityToolset-0.2.0-UE5.8-Win64.zip",
+          "size": 93919,
+          "sha256": "a746bb68f8ec905fc96d61dcca4253d938801b7c252078b0a7bf721845b509f6",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgequalitytoolset-v0.2.0/MotionForgeQualityToolset-0.2.0-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:28:43Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforgequalitytoolset-v0.2.0"
+        },
         {
           "version": "0.1.3",
           "engine": "5.8",
@@ -2416,6 +2646,11 @@
       ],
       "changelog": [
         {
+          "version": "0.2.0",
+          "date": "2026-12-01",
+          "body": "### Changed\n- Agent repair operations accept the target body, retargeter and repair profile used by the desktop workflow, including the fitted visual mesh, and expose repair diagnostics.\n- Rebuild with MotionForge Quality 0.2.0 and MotionForge 0.4.2. The toolset is optional for manual repair."
+        },
+        {
           "version": "0.1.3",
           "date": "2026-10-04",
           "body": "### Changed\n- Copyright and licence notices now name Bojan Andrejek / MetaWorx LLC. It is still Apache 2.0, and nothing about how you may use it changed."
@@ -2447,6 +2682,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/MotionForgeToolset",
       "versions": [
+        {
+          "version": "0.3.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgetoolset-v0.3.2/MotionForgeToolset-0.3.2-UE5.8-Win64.zip",
+          "size": 175566,
+          "sha256": "d4e96171d2733cc273bfca44c751199d0e22cbe93722d68ec93f863579305861",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgetoolset-v0.3.2/MotionForgeToolset-0.3.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:26:30Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforgetoolset-v0.3.2"
+        },
         {
           "version": "0.3.1",
           "engine": "5.8",
@@ -2510,6 +2757,11 @@
       ],
       "changelog": [
         {
+          "version": "0.3.2",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MotionForge 0.4.2, whose take history changed. Needs MotionForge 0.4.2; the tools and their output are unchanged."
+        },
+        {
           "version": "0.3.1",
           "date": "2026-10-04",
           "body": "### Changed\n- Copyright and licence notices now name Bojan Andrejek / MetaWorx LLC. It is still Apache 2.0, and nothing about how you may use it changed."
@@ -2546,6 +2798,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/MotionForgeUthana",
       "versions": [
+        {
+          "version": "0.2.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgeuthana-v0.2.2/MotionForgeUthana-0.2.2-UE5.8-Win64.zip",
+          "size": 164117,
+          "sha256": "d916e1bfa3c62eddcfd0b23b9443978bc7524e9a413a801f3ccf29208fb35be0",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/motionforgeuthana-v0.2.2/MotionForgeUthana-0.2.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T13:21:00Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/motionforgeuthana-v0.2.2"
+        },
         {
           "version": "0.2.1",
           "engine": "5.8",
@@ -2596,6 +2860,11 @@
         }
       ],
       "changelog": [
+        {
+          "version": "0.2.2",
+          "date": "2026-12-01",
+          "body": "### Compatibility\n- Rebuilt for MotionForge 0.4.2, whose provider interface changed. Needs MotionForge 0.4.2; no change in behaviour."
+        },
         {
           "version": "0.2.1",
           "date": "2026-10-04",
@@ -2846,6 +3115,18 @@
       "source": "https://github.com/AutomationForgeHQ/SpeechForge",
       "versions": [
         {
+          "version": "0.2.4",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/speechforge-v0.2.4/SpeechForge-0.2.4-UE5.8-Win64.zip",
+          "size": 1300983,
+          "sha256": "fc3559ec33346476bfbc52b95d9bf6962b2e6f7b6b90962a5ebad700725f5184",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/speechforge-v0.2.4/SpeechForge-0.2.4-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T14:04:08Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/speechforge-v0.2.4"
+        },
+        {
           "version": "0.2.3",
           "engine": "5.8",
           "platform": "Win64",
@@ -2921,7 +3202,7 @@
       "changelog": [
         {
           "version": "0.2.4",
-          "date": null,
+          "date": "2026-12-01",
           "body": "### Added\n- The Speech Library can be opened on any page (Write, Cast, Produce and the rest) with chosen lines already selected, so a script or an agent can take you straight to where the work is.\n- **Send Conversation Context**, an option under Project Settings \u25b8 Automation Forge \u25b8 SpeechForge \u25b8 Conversation Context. It is off by default, and off behaves exactly as before (one previous line and its request id). On, each line is sent with lines before and after it from every speaker in conversation order, and is linked to the same speaker's earlier takes. Three numbers set how much: lines before (3), lines after (2) and linked takes (3; zero links none). It fixes a voice drifting in pitch from line to line, and short lines that sounded cut from another recording. It only applies on a model that takes stitching context, and it is not part of a line's content hash, so switching it marks nothing stale.\n\n### Fixed\n- Localising a bank now translates each line with the scene around it: up to 12 lines at a time, with the cast and the lines before and after as context, and with the source language stated (the bank's, else the project's authoring language). Short lines on their own were mistranslated before, for example \"Go on. Breathe it in.\" came back as \"assimilate it\" in Spanish, and \"Then we plant the first one for her.\" lost the planting.\n- Character names are protected and come back untranslated; titles such as \"Commander\" still translate.\n- Nothing is written to the bank unless every translation request succeeds.\n\n### Known issues\n- With Send Conversation Context on, the lines after a line are the ones that name it as their predecessor; where a dialogue branches, the first branch in authoring order is used."
         },
         {
@@ -2967,13 +3248,13 @@
       "source": null,
       "versions": [
         {
-          "version": "0.1.3",
+          "version": "0.1.4",
           "engine": "5.8",
           "platform": "Win64",
           "channel": "stable",
-          "sha256": "dcb55ff253024b9d70b52119efa435cbd4c137b375d6fc009a7b644e1fe4ac09",
-          "size": 134201,
-          "releasedAt": "2026-10-04T22:11:31Z",
+          "sha256": "189739276bad70b1d73cca2cfab2a7aac6050d0524704569c368b1dc9cf01a4b",
+          "size": 139860,
+          "releasedAt": "2026-12-01T13:59:51Z",
           "url": null,
           "symbols": null,
           "notes": null
@@ -2982,7 +3263,7 @@
       "changelog": [
         {
           "version": "0.1.4",
-          "date": null,
+          "date": "2026-12-01",
           "body": "### Fixed\n- Names and [bracketed] delivery tags now come back exactly as sent.\n- Uses DeepL's quality-optimised model where your plan has it.\n- The billed character count is now DeepL's real figure; it showed 0 before.\n\n### Compatibility\n- Needs SpeechForge 0.2.4 for the scene context and protected names."
         },
         {
@@ -3017,6 +3298,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/SpeechForgeElevenLabs",
       "versions": [
+        {
+          "version": "0.1.3",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/speechforgeelevenlabs-v0.1.3/SpeechForgeElevenLabs-0.1.3-UE5.8-Win64.zip",
+          "size": 155924,
+          "sha256": "c53382f21c4e31a8fc20265cfcecf4a5e9cd13f6641aad965164e4bcccbab551",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/speechforgeelevenlabs-v0.1.3/SpeechForgeElevenLabs-0.1.3-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T14:06:18Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/speechforgeelevenlabs-v0.1.3"
+        },
         {
           "version": "0.1.2",
           "engine": "5.8",
@@ -3057,7 +3350,7 @@
       "changelog": [
         {
           "version": "0.1.3",
-          "date": null,
+          "date": "2026-12-01",
           "body": "### Added\n- Works with SpeechForge's new *Send Conversation Context* option: a line carrying the same speaker's earlier takes sends the newest three as `previous_request_ids`, and the text after the line as `next_text`.\n- `eleven_v4` and `eleven_v4_turbo` are in the character-limit table at 10,000 characters each. Before, they fell back to 5,000. To use `eleven_v4`, set it as the model on the voice profile or as the project default; it takes audio tags, stitching context and any stability value.\n\n### Compatibility\n- Needs SpeechForge 0.2.4 or later."
         },
         {
@@ -3087,6 +3380,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/SpeechForgeToolset",
       "versions": [
+        {
+          "version": "0.2.4",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/speechforgetoolset-v0.2.4/SpeechForgeToolset-0.2.4-UE5.8-Win64.zip",
+          "size": 187693,
+          "sha256": "549f29e5d953f845b57e7bb8f4e61b716a0fa98162b0a57a07f034249269fe0b",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/speechforgetoolset-v0.2.4/SpeechForgeToolset-0.2.4-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T14:09:35Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/speechforgetoolset-v0.2.4"
+        },
         {
           "version": "0.2.3",
           "engine": "5.8",
@@ -3151,7 +3456,7 @@
       "changelog": [
         {
           "version": "0.2.4",
-          "date": null,
+          "date": "2026-12-01",
           "body": "### Added\n- `ShowSpeechLibraryPage`: an agent tool that opens the Speech Library on a bank's page of your choice, with lines selected.\n\n### Fixed\n- The editor no longer logs six \"is not AICallable and will not be added as a Tool\" errors at startup. Internal callbacks (`ListSpeechTakeRows`, `GetSpeechLineSoundPath` and the four `...ByPath` take helpers) are marked as not for agents.\n\n### Compatibility\n- Needs SpeechForge 0.2.4."
         },
         {
@@ -3189,6 +3494,18 @@
       "dependencies": [],
       "source": "https://github.com/AutomationForgeHQ/SurfaceForge",
       "versions": [
+        {
+          "version": "0.2.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/surfaceforge-v0.2.0/SurfaceForge-0.2.0-UE5.8-Win64.zip",
+          "size": 659595,
+          "sha256": "5cf134f1424503764419ce065237c16d842f72895e6f8a80fadbdde56c358fa6",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/surfaceforge-v0.2.0/SurfaceForge-0.2.0-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T12:29:46Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/surfaceforge-v0.2.0"
+        },
         {
           "version": "0.1.2",
           "engine": "5.8",
@@ -3228,6 +3545,11 @@
       ],
       "changelog": [
         {
+          "version": "0.2.0",
+          "date": "2026-12-01",
+          "body": "### Added\n- **From photo:** turn a photograph (PNG or JPEG, up to 4096 px a side) into a material. Its look is kept, the normals\n  come from its brightness, and roughness and metallic from the material kind you choose.\n- **From maps:** import an authored or scanned map set by its file names: base colour, normal and roughness, plus\n  metallic, ambient occlusion, height, specular, emissive or opacity where the material needs them.\n- **Use exact swatch:** freeze an approved candidate and make its maps locally, keeping its base colour exactly.\n- **Placement:** mesh UV with repeats and offsets, or a world projection with a physical width in centimetres.\n- **A packed master** that takes base colour, normal and one ORM texture (ambient occlusion, roughness, metallic) for\n  opaque surfaces, three texture samples in all.\n- **Reimport a finished take from its vault**, offline and with every provider off, as a separately named material.\n  The panel shows the finished material's thumbnail, and approved swatches stay with the project across restarts.\n\n### Fixed\n- An import with unreadable, missing or incompatible maps is refused with the reason instead of reported as done, and\n  a failed check clears the previous result. Height keeps its higher bit depth; metallic and decal opacity are\n  handled separately.\n\n### Compatibility\n- Unreal Engine 5.8, Windows editor. Update SurfaceForge Local, PATINA and the Toolset with it; the providers are\n  optional."
+        },
+        {
           "version": "0.1.2",
           "date": "2026-10-04",
           "body": "### Changed\n- Copyright and licence notices now name Bojan Andrejek / MetaWorx LLC. It is still Apache 2.0, and nothing about how you may use it changed."
@@ -3255,6 +3577,18 @@
       "source": null,
       "versions": [
         {
+          "version": "0.1.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/surfaceforgelocal-v0.1.2/SurfaceForgeLocal-0.1.2-UE5.8-Win64.zip",
+          "size": 128148,
+          "sha256": "c2345650ef8ef6a58c49658af9e4cd6d642096308c26b388e7a88deb4d713709",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/surfaceforgelocal-v0.1.2/SurfaceForgeLocal-0.1.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T12:31:46Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/surfaceforgelocal-v0.1.2"
+        },
+        {
           "version": "0.1.1",
           "engine": "5.8",
           "platform": "Win64",
@@ -3281,6 +3615,11 @@
       ],
       "changelog": [
         {
+          "version": "0.1.2",
+          "date": "2026-12-01",
+          "body": "### Changed\n- Model weights stay installed across runner restarts, MatFuse's image encoder included, and the runner uses tested\n  model revisions.\n\n### Compatibility\n- Needs SurfaceForge 0.2.0."
+        },
+        {
           "version": "0.1.1",
           "date": "2026-09-08",
           "body": "- Packaging fix: the release now carries everything the register allows. `BuildPlugin`'s filter excludes `Config/` and every `public_extra` path, so earlier zips shipped without them.\n- `Config/ForgeMachine.json` reaches an installed copy for the first time, so the hub's Keys and Runners pages are no longer empty for it.\n- The `Runner/` folder ships, so the container this plugin resolves from its own installed directory can finally be built from a release."
@@ -3302,6 +3641,18 @@
       ],
       "source": null,
       "versions": [
+        {
+          "version": "0.1.2",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/surfaceforgepatina-v0.1.2/SurfaceForgePatina-0.1.2-UE5.8-Win64.zip",
+          "size": 110799,
+          "sha256": "d4dafb5a5e25a33fb62407a37a66f65308d0befa42107360995abafdb29be5d5",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/surfaceforgepatina-v0.1.2/SurfaceForgePatina-0.1.2-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T12:27:59Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/surfaceforgepatina-v0.1.2"
+        },
         {
           "version": "0.1.1",
           "engine": "5.8",
@@ -3329,6 +3680,11 @@
       ],
       "changelog": [
         {
+          "version": "0.1.2",
+          "date": "2026-12-01",
+          "body": "### Changed\n- Rebuilt for SurfaceForge 0.2.0 and its new import workflow.\n\n### Compatibility\n- Needs SurfaceForge 0.2.0. PATINA bills your fal account per generation; a finished take reimports from the vault\n  without spending anything. It returns no separate ambient occlusion map."
+        },
+        {
           "version": "0.1.1",
           "date": "2026-09-08",
           "body": "- Packaging fix: the release now carries everything the register allows. `BuildPlugin`'s filter excludes `Config/` and every `public_extra` path, so earlier zips shipped without them.\n- `Config/ForgeMachine.json` reaches an installed copy for the first time, so the hub's Keys and Runners pages are no longer empty for it."
@@ -3350,6 +3706,18 @@
       ],
       "source": "https://github.com/AutomationForgeHQ/SurfaceForgeToolset",
       "versions": [
+        {
+          "version": "0.1.3",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/surfaceforgetoolset-v0.1.3/SurfaceForgeToolset-0.1.3-UE5.8-Win64.zip",
+          "size": 96787,
+          "sha256": "45551fba9f5a484ff043eab6d6700ebd2ba431aaaeda3111f3f99a372466900c",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/surfaceforgetoolset-v0.1.3/SurfaceForgeToolset-0.1.3-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T12:34:34Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/surfaceforgetoolset-v0.1.3"
+        },
         {
           "version": "0.1.2",
           "engine": "5.8",
@@ -3388,6 +3756,11 @@
         }
       ],
       "changelog": [
+        {
+          "version": "0.1.3",
+          "date": "2026-12-01",
+          "body": "### Added\n- Agent tools for the new imports: `ImportLocalSurface` (a photo or a map set), `FreezeSurfaceSwatch` and\n  `MakeMapsFromSwatch`, beside the existing generation and import tools.\n\n### Compatibility\n- Needs SurfaceForge 0.2.0. The editor workflow does not need the toolset."
+        },
         {
           "version": "0.1.2",
           "date": "2026-10-04",
@@ -3436,6 +3809,66 @@
           "version": "0.1.0",
           "date": "2026-10-29",
           "body": "**The first PREVIEW release.** Node-based terrain for Unreal Engine 5.8: build a terrain as a graph, preview any node\nlive, compute it on the GPU or the CPU, and import it as a World Partition landscape with paint layers, rivers and\nlakes. Or start from a real place. TerrainForge is a paid plugin, free during the preview. Everything runs inside the\neditor; it starts no other program.\n\n### Added\n\n#### Graph & nodes\n- **A terrain graph editor.** A node library with search, a graph canvas with validation, a node inspector, and\n  undo for every edit. Terrain Definition assets live under **Add \u2192 Automation Forge \u2192 TerrainForge**.\n- **94 node types in nine groups.** Generate (noise, gradients, imported heightfields), Select (height, slope,\n  curvature, aspect, relative height, occlusion, rock and soil maps), Shape (warps, blurs, terraces, curves, upscale\n  detail), Layer (a seven-layer stack and 24 blend modes), Simulate, Landforms, Water, Color and Export.\n- **Erosion and geology in metres and years.** Particle erosion with sediment transport, stream power with\n  deposition and deltas, hydraulic, thermal, talus and wind erosion, glaciers with U-shaped valleys and cirques,\n  rockfall and scree, gullies, valley fill, snow with avalanches, and a folded, faulted rock volume that erosion\n  exposes.\n- **Landforms you place.** Mountains, winding mountain ranges, ridgelines drawn in the layout view, canyons,\n  volcanoes, craters, island outlines, dune fields, plateaus, lava flows and rock strata.\n- **Your own data.** Import a heightmap or mask (PNG, TIFF, RAW or R16) as a source node, up to 16 per definition.\n  Save and open a whole graph as a portable JSON project with its sources.\n- **Named outputs.** Any node output can be exported as its own 16-bit map, including normal and ambient-occlusion\n  maps for materials.\n\n#### Preview & GPU\n- **Live previews.** Select a node and the 3D Terrain viewer shows it, at a coarse size first and then in full, with\n  drainage water if you want it.\n- **GPU compute, built in.** Blur, flow accumulation, particle erosion (with the rock volume), scree, and the parallel\n  droplets of Hydraulic and Weathering run on a DirectX 12 GPU. The default policy, Auto, uses the GPU where a node\n  has a kernel and the CPU elsewhere. A kernel that cannot run falls back to the CPU on its own.\n- **Measured speed.** On an RTX 5080 Laptop GPU, a full 4033 build of the 4 km alpine preset took 79 s with Auto\n  against 233 s on the CPU alone. Other machines differ.\n- **Builds that reuse work.** A build runs the passes Base, Geology, Detail, Water and Maps, and reuses every pass\n  whose inputs did not change. Results are the same for any number of CPU threads.\n- **Memory you control.** Working-memory and GPU-memory budgets, a node cache, spill to disk, and an estimate of a\n  build's memory before you start it.\n- **A Build monitor.** Per-node progress, the device each node ran on, memory, time left, the maps written, and the\n  last 12 builds of each definition.\n- **Takes you keep.** Every build is saved as a take that is never overwritten: 16-bit heightmaps, paint weights\n  that sum to 255, slope, aspect, flow, wetness, deposition, snow and moisture maps, biome and PCG masks, water\n  outlines and meshes, a preview and a validation report.\n\n#### World & landscape import\n- **Import as new level.** A take becomes a new World Partition map with the landscape, paint layers and layer infos,\n  a generated landscape material, engine water bodies for lakes and rivers, and a sun, sky and fog. It never writes\n  over an existing map.\n- **Large maps.** Output sizes from 1009 to 16321 samples. The editor imports up to 8129 samples, with Nanite up to\n  4033, and a memory guard refuses an import that would not fit.\n- **Headless import for the largest maps.** The `TerrainForgeImport` commandlet builds the landscape one streaming\n  proxy at a time. A 16321 take with 8 paint layers and 56 water bodies imported with a peak of about 7.7 GB in our\n  test, editor start-up included. `-VerifyLevel` checks a saved map against its take at every vertex.\n- **Export bundles.** Bind take files to Landscape layers, PCG masks or textures, validate them, and write a Terrain\n  Export Bundle asset with the textures, layer infos and hand-off files.\n\n#### Rivers, lakes & biomes\n- **Water three ways.** Draw rivers with per-point widths and branching junctions, place lakes at a chosen level, or\n  let drainage route rivers and fill lakes from the terrain.\n- **Water-shaped terrain.** River channels sized by their discharge, floodplains and terraces, lake shores with\n  beaches, rocky benches and reed shelves, a sea level with cliffs and beaches, and a hydrology fix that makes every\n  basin drain.\n- **Biomes.** Temperate, arid and alpine biome presets turn height, slope, moisture, snow and water into paint layers\n  and PCG masks. Treeline and snowline can follow the map's relief.\n\n#### Maps & GIS\n- **A map in the editor.** Search places offline or online, paste coordinates or map links, show relief, see which\n  elevation source covers a square best, and see the landscape components and streaming proxies a square becomes.\n  Quick 3D shows a square at about 30 m before you import.\n- **Discover and import real terrain.** Ten elevation sources (France \u00d72, Switzerland, the United States, Norway, the\n  Netherlands, England, North Rhine-Westphalia, and Copernicus and Terrain Tiles worldwide), ESA WorldCover land\n  cover and 14 OpenStreetMap feature sets. Import the elevation plus up to 15 masks into a new graph or an existing\n  one, for squares from 500 m to 50 km.\n- **Fast once downloaded.** A 4033 import with 12 masks takes 2 to 3 seconds from cached data on a 24-thread CPU.\n  Downloading usually takes longer and depends on the providers.\n- **Attribution recorded for you.** Every import stores each dataset's source, licence and credit line in the\n  definition. An export of OpenStreetMap vectors (`gis_vectors.geojson`) writes the ODbL notice beside it.\n- **No accounts or keys for data.** Every elevation, land-cover and OpenStreetMap source is public. Optional map\n  layers from Esri, MapTiler, Stadia, Thunderforest and Mapbox take your own key.\n\n#### Level projects\n- **Check location.** Test a square against a requirement profile: each requirement is covered by real data, partly\n  covered, or replaced by a generated fill. The verdict is ready, ready with fills, or not recommended.\n- **Create level project.** Build a 1 m level grid at 2017 or 4033 samples from the checked data and its fills, in\n  about 5 seconds at 4033 from cached data on a 24-thread CPU. Undo restores the previous graph.\n- **The `game_level` profile.** Elevation and eleven land requirements, painted into eight layers (Snow, Rocks, Scree, Meadow, Wetland,\n  Soil, Forest, Water) with drainage water.\n- **Your own profiles.** JSON files in `<Project>/Config/TerrainForge/GISProfiles`, or in folders you add in the\n  settings, add profiles or replace a shipped one.\n\n#### Agents & MCP\n- **TerrainForgeToolset**, a free Apache-2.0 companion plugin: 44 typed MCP tools over the editor's own API, from\n  presets and graph edits to builds, GIS, level projects, export and level import, with eight native agent skills.\n- **Blueprint and editor scripting.** The subsystems and the preset library are callable from Blueprint and editor\n  scripts.\n\n#### Presets\n- **18 presets.** Two eroded alpine presets (4 km at 4033 and 8 km at 8129) and 16 more: alpine ridges, layered and\n  authored canyons, coastal and volcanic islands, placed mountains, dunes and mesa, a weathered massif and canyon,\n  alpine materials, drawn river water, a crater lake, branching and widening rivers, talus breakdown and a wind-worn\n  desert.\n- **A preset picker with thumbnails**, from the Content Browser, the **Start from preset** toolbar button, Blueprint\n  or the toolset.\n\n### Compatibility\n- **Unreal Engine 5.8, Windows (Win64), editor only.** TerrainForge turns on the engine's Water and Procedural Mesh\n  Component plugins.\n- **A DirectX 12 GPU (Shader Model 5 or later)** for GPU compute. Without one every node runs on the CPU.\n- **Internet only for the map and GIS.** Graph editing, previews, builds and imports work offline.\n- **TerrainForgeToolset 0.1.0** pairs with this version.\n\n### Known issues\n- **Builds do not survive an editor restart.** A build stops when the editor closes and cannot be reconnected. Build\n  again.\n- **Seam normals after a headless import.** Normals on streaming-proxy seams can differ by up to 106 of 255 on steep\n  slopes until the editor's next edit-layer merge. The engine blends them at runtime.\n- **Slow water saves.** Each water body takes 3 to 70 seconds to save during an import.\n- **Plain first materials.** The generated landscape material uses flat layer colours, and water uses the engine's\n  default materials.\n- **Edge streaks in biomes.** With the default moisture setting, Forest, Meadow and Soil can streak on smooth slopes\n  near the map edges. `moisture_wetness: mfd` removes them; the alpine presets use it.\n- **A busy OpenStreetMap server.** The public Overpass server is shared and is sometimes busy. Imports wait and retry,\n  and say so in their notes. You can add your own server in the TerrainForge GIS settings.\n- **UK and Netherlands datum.** Elevation there is placed to about 2 m and 1 m, because the national datum grids are\n  not applied.\n- **A preview.** File formats, settings and saved data may change between versions. Keep backups."
+        }
+      ]
+    },
+    {
+      "id": "TerrainForgeMaterial",
+      "set": "terrainforge",
+      "role": "addon",
+      "distribution": "fab",
+      "dependencies": [],
+      "source": null,
+      "versions": [
+        {
+          "version": "0.0.1",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgematerial-v0.0.1/TerrainForgeMaterial-0.0.1-UE5.8-Win64.zip",
+          "size": 523345,
+          "sha256": "a707b1f36c2f4f8880fc651a6e5b40d2eb7d81a9ea8d3bb855e7c45f0b54f4ae",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgematerial-v0.0.1/TerrainForgeMaterial-0.0.1-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T14:15:06Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/terrainforgematerial-v0.0.1"
+        }
+      ],
+      "changelog": [
+        {
+          "version": "0.0.1",
+          "date": "2026-12-01",
+          "body": "**Free experimental preview.** Highly unstable: back up your projects. Install separately from the TerrainForge group in Kovati Hub. Neither TerrainForge Lite nor Full is required. A real material for any landscape, made from your own surfaces.\n\n### Added\n- **Layers are read from the landscape**, whatever they are called: one slot per paint layer (1 to 12), from the\n  landscape, its layer infos and every loaded streaming proxy, plus an optional steep-slope slot that covers cliffs\n  by slope whatever is painted there. Each slot guesses a surface type from its layer name (grass, forest floor,\n  soil, sand, rock, gravel, snow, ice, mud, moss), which only picks its flat colour and the suggested surfaces.\n- **Any surface per slot**: a material, a material instance or loose textures. The maps are taken from it by\n  texture name (Megascans and Fab `_B _N _ORM _ORD _H _MR`, long names such as `_BaseColor _Albedo _Normal\n  _Roughness _AO _Displacement`, and BH + NRA packs), by parameter name and by what feeds each material output.\n  The source material is only read. A 2K set without height takes the height of its 4K sibling set.\n- **Suggestions from the project**: material instances and texture sets that look like tileable ground, ranked for\n  the slot's surface type.\n- **A report per slot**: found and missing maps, channel packing, wrong sRGB and compression flags and resolution,\n  as data and as one status line. Only base colour is required; missing maps fall back to constants, a slot without\n  height blends by weight, and an empty slot shows a flat colour with a little variation.\n- **Apply** generates a thin parent material for the landscape's layer set from the shipped material functions,\n  fills an instance (tile size in metres, tint, roughness trim, height-blend sharpness per layer) and assigns it to\n  the landscape and every loaded proxy, in one undoable step. Height blending, hex anti-tiling and the triplanar\n  steep-slope surface are built in. **Revert** puts back the previous material.\n- **Displacement, experimental and off by default**: Nanite tessellation from the height maps, vertical, each layer\n  centred on its map's measured mean and scaled for the landscape's Z scale, with a distance fade. The report flags\n  every slot without height and a landscape or project without Nanite or tessellation.\n- **A setup asset per landscape** keeps the slots, picks, parameters, switches, generated assets and the previous\n  material, so the setup can be reopened, edited and reapplied.\n- **A small wizard** under Tools > Landscape Material... and the landscape's right-click menu.\n- **Anti-tiling on cliffs and macro variation**: the steep-slope surface hex-tiles each of its three projections, and\n  every textured layer gets a large, low-frequency brightness and hue break-up (per-layer strength, default subtle).\n- **Steep-slope threshold and blend width** in the wizard and the setup options; the default (50 degrees, +/-5) leaves\n  ordinary mountain slopes to their painted layers.\n- Agent tools mirroring the wizard come separately, in TerrainForge Material Toolset 0.0.1.\n\n### Compatibility\n- Standalone editor utility; it does not require a TerrainForge licence or plugin. Bring your own project surfaces; the demo textures are not included.\n- Unreal Engine 5.8, editor only. Needs no other plugin.\n\n### Known issues\n- Only loaded proxies get the material; streaming proxies that inherit the landscape's material pick it up when they\n  load. Save the level to keep the assignment.\n- Hex anti-tiling offsets cells but does not rotate them, so a surface with a few distinctive features (a footprint,\n  a pebble) can still show them repeating along the hex lattice.\n- Painted layers use planar UVs, so a painted layer on a slope below the steep threshold stretches; raise or lower\n  the steep angle per landscape.\n- Far ground has no distance texture or runtime virtual texture.\n- Water layers (TerrainForge's Water biome) get a flat colour unless a surface is assigned; the lake bed of the\n  TerrainForge alpine test showed a hatched patch there, and the wind-desert test showed light bands in its valleys.\n  Neither was investigated for this beta.\n- Displacement was seen working on an SM6 Nanite landscape (vertical relief, no cracks seen at component borders);\n  centring on the measured height mean was not measured against collision in the image.\n- A new wizard window does not show the message of an Apply made elsewhere; use Refresh layers."
+        }
+      ]
+    },
+    {
+      "id": "TerrainForgeMaterialToolset",
+      "set": "terrainforge",
+      "role": "toolset",
+      "distribution": "open",
+      "dependencies": [
+        "TerrainForgeMaterial"
+      ],
+      "source": "https://github.com/AutomationForgeHQ/TerrainForgeMaterialToolset",
+      "versions": [
+        {
+          "version": "0.0.1",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgematerialtoolset-v0.0.1/TerrainForgeMaterialToolset-0.0.1-UE5.8-Win64.zip",
+          "size": 125744,
+          "sha256": "d723cf8473cebef3f863417baec561891c1ae8d03b9f255809ae0f52ff6ffdaa",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgematerialtoolset-v0.0.1/TerrainForgeMaterialToolset-0.0.1-UE5.8-Win64-symbols.zip",
+          "releasedAt": "2026-12-01T14:12:47Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/terrainforgematerialtoolset-v0.0.1"
+        }
+      ],
+      "changelog": [
+        {
+          "version": "0.0.1",
+          "date": "2026-12-01",
+          "body": "**The first release**, alongside TerrainForge Material 0.0.1. Free, experimental.\n\n### Added\n- Agent tools that mirror the Landscape Material wizard and call the same functions: list landscapes and layers, find\n  and inspect surfaces, read and fill slots, set parameters and options, apply, revert and read the report. Plus one\n  agent skill. Nothing deletes assets or edits your source materials.\n\n### Compatibility\n- Needs TerrainForge Material 0.0.1 and Unreal Engine 5.8's ToolsetRegistry plugin. No TerrainForge licence needed."
         }
       ]
     },
