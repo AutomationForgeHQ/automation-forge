@@ -6,10 +6,9 @@ using Xunit;
 namespace Forge.Core.Tests;
 
 /// <summary>
-/// Night 2026-12-20, T4 parity: what 0.5.0-beta.8 does today in the two cases Hub 0.4.5 fixed (396cdc2). These tests
-/// pin the beta.8 behaviour (the gap), built from the beta's own rule: the Hub's private LicensedNow() returns null when
-/// the account service did not answer, and LoadOwnedAsync empties what the account holds; the CLI passes only
-/// LicensedAsync. They pass on beta.8 as it is and document what a user sees.
+/// What 0.5.0-beta.7 did in the two cases Hub 0.4.5 fixed (396cdc2), kept beside the fixes (Parity045FixTests): the Hub's
+/// private LicensedNow() returned null when the account service did not answer, and LoadOwnedAsync emptied what the
+/// account holds; the CLI passed only LicensedAsync. They document what a user of an older beta sees.
 /// </summary>
 public class Parity045GapTests
 {
@@ -25,8 +24,8 @@ public class Parity045GapTests
         return (new LicenceSnapshot(store.Load(), store.LoadCheck(), Uid, now.AddDays(nowShiftDays)), dir);
     }
 
-    /// <summary>beta.8 MainViewModel.V2.LicensedNow, verbatim in substance.</summary>
-    private static IReadOnlySet<string>? Beta8LicensedNow(IReadOnlySet<string>? licensed, LicenceSnapshot snap)
+    /// <summary>beta.7 MainViewModel.V2.LicensedNow, verbatim in substance.</summary>
+    private static IReadOnlySet<string>? Beta7LicensedNow(IReadOnlySet<string>? licensed, LicenceSnapshot snap)
     {
         if (licensed is null) return null;
         var set = new HashSet<string>(licensed, StringComparer.OrdinalIgnoreCase);
@@ -36,7 +35,7 @@ public class Parity045GapTests
     }
 
     [Fact]
-    public void Gap_a_offline_in_grace_a_bought_copy_reads_Lite_in_beta8()
+    public void Gap_a_offline_in_grace_a_bought_copy_read_Lite_in_beta7()
     {
         var (snap, dir) = Snapshot(25, new Dictionary<string, (string, string, int)> { ["TerrainForge"] = ("bought", "2026-11-20", 1) });
         try
@@ -44,16 +43,16 @@ public class Parity045GapTests
             Assert.Equal(LicenceStanding.OfflineGrace, snap.For("TerrainForge").Standing);
             Assert.True(snap.For("TerrainForge").CountsAsLicensed);
             // Offline: GET me failed, so _licensed = null and _owned = {} (LoadOwnedAsync's catch).
-            var inputs = FreeTierParityInputs.Released(owned: [], licensed: Beta8LicensedNow(null, snap));
+            var inputs = FreeTierParityInputs.Released(owned: [], licensed: Beta7LicensedNow(null, snap));
             var tf = inputs.Manifest.Plugin("TerrainForge")!;
-            // 0.4.5 says Full here. beta.8 says FreeTier: "Lite" with "Buy Full", next to "Offline, 5 days left".
+            // 0.4.5 and beta.8 say Full here. beta.7 said FreeTier: "Lite" with "Buy Full", next to "Offline, 5 days left".
             Assert.Equal(PaidAccess.FreeTier, FreeTiers.AccessOf(tf, inputs));
         }
         finally { dir.Delete(true); }
     }
 
     [Fact]
-    public void Gap_b_below_the_floor_and_not_installed_beta8_says_runs_as_Lite()
+    public void Gap_b_below_the_floor_and_not_installed_beta7_said_runs_as_Lite()
     {
         var (snap, dir) = Snapshot(1, new Dictionary<string, (string, string, int)>());
         try
@@ -63,7 +62,7 @@ public class Parity045GapTests
             // Only 0.1.0 for this engine (below tierSince 0.2.0), nothing installed: the planner says NeedsLicence...
             var inputs = FreeTierParityInputs.BelowFloor(licensed: new HashSet<string>());
             Assert.Equal(PaidAccess.NeedsLicence, FreeTiers.AccessOf(inputs.Manifest.Plugin("TerrainForge")!, inputs));
-            // ...and beta.8's LicenceLineOf still calls LicenceWords.Line with the tier live: a line 0.4.5 hides.
+            // ...and beta.7's LicenceLineOf still called LicenceWords.Line with the tier live: a line 0.4.5 and beta.8 hide.
             Assert.Equal("Not licensed: this runs as Lite", LicenceWords.Line(l, limitedTierLive: true));
         }
         finally { dir.Delete(true); }

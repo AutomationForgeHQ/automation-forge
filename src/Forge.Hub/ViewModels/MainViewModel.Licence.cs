@@ -71,7 +71,8 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Fetch the licence. <paramref name="force"/> for sign-in, Check now and Restore licence; otherwise the 20-hour rule.
+    /// Fetch the licence. <paramref name="force"/> for sign-in, Check now, Restore licence and a purchase; otherwise the
+    /// 20-hour rule.
     /// Offline or refused for now: nothing is said unless the person asked.
     /// </summary>
     internal async Task<LicenceFetchOutcome> RefreshLicenceAsync(bool force, bool say = false)
@@ -82,17 +83,7 @@ public partial class MainViewModel
         _licenceSnapshot = null;
         AnnounceLicence();
         Rebuild();
-        if (say) Say(outcome switch
-        {
-            LicenceFetchOutcome.Updated or LicenceFetchOutcome.Unchanged => "Licence refreshed.",
-            LicenceFetchOutcome.Off => "Licences are not switched on at Kovati yet. Nothing changed.",
-            LicenceFetchOutcome.Refused => "Kovati did not accept this sign-in. Sign in again.",
-            LicenceFetchOutcome.EmailNotConfirmed => Forge.Core.Entitlements.FirebaseEntitlements.ConfirmEmailMessage,
-            LicenceFetchOutcome.NotSignedIn => "Sign in to get your licence.",
-            LicenceFetchOutcome.Invalid => "The licence from Kovati did not check out, so the one on this computer stays.",
-            LicenceFetchOutcome.WriteFailed => "The licence file is in use by another program. Try again in a moment.",
-            _ => "Could not reach Kovati. Your licence keeps working.",
-        });
+        if (say) Say(LicenceWords.RefreshLine(outcome));
         return outcome;
     }
 
@@ -141,8 +132,8 @@ public partial class MainViewModel
             : "";
 
     /// <summary>
-    /// No line when every build for this engine is below the free tier's floor, none is installed here and the licence
-    /// does not count: nothing "runs as Lite" (Hub 0.4.5). Restore licence stays.
+    /// No line for a tool that is not installed here when nothing would "run as Lite" or when nobody is signed in
+    /// (<see cref="FreeTiers.ShowsLicenceLine"/>, Hub 0.4.5). Restore licence stays.
     /// </summary>
     private bool ShowsLicenceLine(Product product, ProductLicence l) =>
         LicenceKeyOf(product) is not { } key || _manifest?.Plugin(key) is not { } plugin || Inputs() is not { } inputs

@@ -39,6 +39,8 @@ public partial class MainViewModel : ViewModelBase
     private IReadOnlySet<string> _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     /// <summary>GET me `licensed`: the paid plugins held by a licensed route. Null when the account service did not say.</summary>
     private IReadOnlySet<string>? _licensed;
+    /// <summary>The account <see cref="_owned"/> and <see cref="_licensed"/> were last read for; null when that read failed.</summary>
+    private string? _heldFor;
     private readonly RunpodClient _runpod;
     private DeclaredRunner? _cloudRunner;
     private DeclaredKey? _cloudKey;
@@ -275,9 +277,9 @@ public partial class MainViewModel : ViewModelBase
             var (manifest, _) = await _manifestClient.GetAsync();
             await _releases.MergeIntoAsync(manifest);
             _manifest = manifest;
+            ChooseEngine();
             _state.Reload();
             Rebuild();
-            ChooseEngine();
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or InvalidDataException or System.Text.Json.JsonException) { }
         MarkChecked(checkedAt ?? DateTimeOffset.Now);
@@ -371,9 +373,9 @@ public partial class MainViewModel : ViewModelBase
             var (manifest, manifestCached) = await _manifestClient.GetAsync();
             var found = await _releases.MergeIntoAsync(manifest);
             _manifest = manifest;
+            ChooseEngine();
             SourceStamp = $"{found.Releases} releases · checked {found.CheckedAt.ToLocalTime():HH:mm}{(found.FromCache || manifestCached ? " · offline copy" : "")}";
             CheckedAt = found.CheckedAt.ToLocalTime().ToString("HH:mm");
-            ChooseEngine();
             _state.Reload();
             // Ownership too, not just the catalogue. Buying happens in a browser,
             // and Refresh is what a person presses when they come back — without
@@ -427,16 +429,24 @@ public partial class MainViewModel : ViewModelBase
         await LoadOwnedAsync();
     }
 
-    /// <summary>What the account holds, then the rows again so each one knows its standing.</summary>
+    /// <summary>
+    /// What the account holds, then the rows again so each one knows its standing. A paid tool that was not there at the
+    /// last read (a purchase, a gift) fetches the licence too, so it becomes Full at once.
+    /// </summary>
     private async Task LoadOwnedAsync()
     {
+        var bought = false;
         try
         {
+            var uid = _entitlements.Account?.Uid;
+            var before = uid is not null && uid == _heldFor ? FreeTiers.PaidHeld(_manifest, _owned, _licensed) : null;
             _entitlements.Invalidate();
             var owned = await _entitlements.OwnedAsync();
             _owned = owned;
             // The paid plugins held by a licensed route (GET me `licensed`); null from an API without the field.
             _licensed = await _entitlements.LicensedAsync();
+            _heldFor = uid;
+            bought = FreeTiers.Bought(before, FreeTiers.PaidHeld(_manifest, _owned, _licensed));
             NeedsEmailConfirm = false;
             Owned.Clear();
             foreach (var id in owned.OrderBy(x => x)) Owned.Add(id);
@@ -448,11 +458,13 @@ public partial class MainViewModel : ViewModelBase
         {
             _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             _licensed = null;
+            _heldFor = null; // the next good read is not a purchase
             Owned.Clear(); // never a list from before beside a refusal
             NeedsEmailConfirm = ex is EntitlementException { Code: FirebaseEntitlements.EmailVerificationRequired };
             OwnedLine = ex.Message;
         }
         Rebuild();
+        if (bought) await RefreshLicenceAsync(force: true); // rebuilds again once the licence is in
     }
 
     [RelayCommand]
@@ -507,7 +519,7 @@ public partial class MainViewModel : ViewModelBase
         if (_entitlements.IsSignedIn) _ = RefreshLicenceAsync(force: true);
         else LicenceChanged();
         if (_entitlements.IsSignedIn) _ = LoadProfileAsync();
-        else { Avatar = null; AccountName = AccountEmail = AccountUid = AccountProviders = OwnedLine = ""; NeedsEmailConfirm = false; Owned.Clear(); _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase); _licensed = null; }
+        else { Avatar = null; AccountName = AccountEmail = AccountUid = AccountProviders = OwnedLine = ""; NeedsEmailConfirm = false; Owned.Clear(); _owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase); _licensed = null; _heldFor = null; }
         Rebuild();
     }
 
@@ -718,8 +730,10 @@ public partial class MainViewModel : ViewModelBase
         Process.Start(new ProcessStartInfo { FileName = Paths.DataDir, UseShellExecute = true });
     }
 
+    /// <summary>Settings' "Check now": a newer Kovati Hub, and the licence, whatever its age (Hub 0.4.5).</summary>
     [RelayCommand]
-    private Task CheckHubUpdate() => CheckHubUpdateAsync(quiet: false);
+    private Task CheckHubUpdate() => Task.WhenAll(CheckHubUpdateAsync(quiet: false),
+        _entitlements.IsSignedIn && !_previewSignedIn ? RefreshLicenceAsync(force: true) : Task.CompletedTask);
 
     private async Task CheckHubUpdateAsync(bool quiet)
     {
@@ -798,6 +812,8 @@ public partial class MainViewModel : ViewModelBase
                     Access = access,
                     Tier = access == PaidAccess.FreeTier && inputs is not null ? FreeTiers.TierOf(p.Id, inputs) : null,
                     IncludedWithName = includedWith,
+                    Engine = engine,
+                    BuiltFor = EngineChoice.BuiltFor(p, Channel),
                 });
             }
             group.Refresh();
@@ -1010,8 +1026,10 @@ public sealed partial class SetGroup(string id, string name, MainViewModel owner
         UpdateCount = Plugins.Count(p => p.HasUpdate);
         CanInstallSet = Plugins.Any(p => p.CanAct);
         var released = Plugins.Count(p => p.Latest is not null);
+        var elsewhere = Plugins.SelectMany(p => p.BuiltFor).Distinct().OrderBy(e => e, VersionOrder.Instance).ToList();
         Summary = $"{Plugins.Count} plugins · {InstalledCount} installed"
-                  + (released < Plugins.Count ? $" · {released} released" : "")
+                  + (released == 0 && elsewhere.Count > 0 ? $" · {EngineChoice.NoBuildLine(elsewhere)}"
+                     : released < Plugins.Count ? $" · {released} released" : "")
                   + (UpdateCount > 0 ? $" · {UpdateCount} to update" : "");
         OnPropertyChanged(nameof(HasUpdates));
     }
@@ -1038,22 +1056,27 @@ public sealed partial class PluginRow(PluginInfo plugin, VersionInfo? latest, In
     public string? Tier { get; init; }
     /// <summary>The name of what it comes with, when it is included with another paid tool the account does not hold.</summary>
     public string? IncludedWithName { get; init; }
+    /// <summary>The chosen engine's version, and the engines this plugin has a build for on the channel.</summary>
+    public string Engine { get; init; } = "";
+    public IReadOnlyList<string> BuiltFor { get; init; } = [];
     public bool IsFreeTier => Tier is not null;
-    public bool NeedsPurchase => IsPaid && !Owned && Access is not (PaidAccess.Full or PaidAccess.FreeTier);
-    public bool HasUpdate => Installed is not null && Latest is not null && Installed.Version != Latest.Version;
+    /// <summary>Not on the account; or held by a preview claim only, with every build here below the free tier's floor.</summary>
+    public bool NeedsPurchase => IsPaid && Access is PaidAccess.NotOwned or PaidAccess.NeedsLicence;
+    public bool HasUpdate => FreeTiers.OffersUpdate(Installed?.Version, Latest?.Version, IsFreeTier);
 
     private string LatestLabel => Latest is null ? "" : Latest.Channel == Settings.Nightly ? $"{Latest.Version} · nightly" : Latest.Version;
 
     public string VersionLine =>
-        Latest is null ? "no release yet"
+        Latest is null ? EngineChoice.NoBuildLine(BuiltFor)
         : Installed is null ? $"{LatestLabel} available"
         : HasUpdate ? $"{Installed.Version} installed → {LatestLabel}"
         : $"{Installed.Version} installed";
 
     public string Status =>
-        Latest is null ? "not released"
+        Latest is null ? EngineChoice.NoBuildStatus(Engine, BuiltFor)
         : !SignedIn ? "sign in to install"
         : NeedsPurchase && IncludedWithName is { } parent ? $"comes with {parent}"
+        : Access == PaidAccess.NeedsLicence ? "paid · needs a licence"
         : NeedsPurchase ? "paid · not on your account"
         : Installed is null ? (IsFreeTier ? $"paid · installs as {FreeTiers.Word(Tier)}" : Owned ? "on your account" : "not installed")
         : IsFreeTier && !HasUpdate ? $"up to date · runs as {FreeTiers.Word(Tier)}"

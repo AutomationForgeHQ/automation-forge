@@ -59,12 +59,44 @@ public static class FreeTiers
     }
 
     /// <summary>
-    /// Whether a paid plugin's licence line may show: not when every build for this engine is below the free tier's floor,
-    /// none is installed and the licence does not count, since nothing there "runs as Lite" (Restore licence stays). Hub
-    /// 0.4.5 PluginRowState.LicenceLine, 396cdc2.
+    /// Whether a paid plugin's licence line may show. Installed here, or licensed: always. Otherwise not when every build
+    /// for this engine is below the free tier's floor, since nothing there "runs as Lite" (Restore licence stays), and not
+    /// signed out: there is no Full to get back for a tool that was never here. Hub 0.4.5 PluginRowState.LicenceLine.
     /// </summary>
     public static bool ShowsLicenceLine(PaidAccess access, bool installed, Licence.ProductLicence licence) =>
-        !(access == PaidAccess.NeedsLicence && !installed && !licence.CountsAsLicensed);
+        installed || licence.CountsAsLicensed
+        || access != PaidAccess.NeedsLicence && licence.Standing != Licence.LicenceStanding.SignedOut;
+
+    /// <summary>
+    /// Buying is what is missing: a paid plugin with a build for this engine that the account may not have. One without a
+    /// build here is not a matter of buying (Hub 0.4.5, e7928ee).
+    /// </summary>
+    public static bool NeedsBuying(PluginInfo plugin, PlanInputs inputs) =>
+        plugin.Latest(inputs.Engine, inputs.Channel) is not null
+        && AccessOf(plugin, inputs) is PaidAccess.NotOwned or PaidAccess.NeedsLicence;
+
+    /// <summary>
+    /// Whether a component's row offers an update. A free-tier copy never "updates" to an older build: its newest free-tier
+    /// build can be older than what is installed. Everything else follows the newest build of its channel, as before.
+    /// </summary>
+    public static bool OffersUpdate(string? installed, string? offered, bool freeTier) =>
+        installed is not null && offered is not null && (freeTier ? TrackPlanner.IsNewer(offered, installed) : installed != offered);
+
+    /// <summary>The paid plugins an account holds, and those it holds licensed, as one set of "id" and "id:licensed".</summary>
+    public static IReadOnlySet<string> PaidHeld(Manifest.Manifest? manifest, IReadOnlySet<string> owned, IReadOnlySet<string>? licensed)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Without the list of tools yet, what is paid is not known: then everything held counts.
+        foreach (var id in owned) if (manifest is null || manifest.Plugin(id) is { IsPaid: true }) set.Add(id);
+        foreach (var id in licensed ?? Enumerable.Empty<string>()) set.Add(id + ":licensed");
+        return set;
+    }
+
+    /// <summary>
+    /// A paid plugin is held now that was not at the last read for the same account (<see cref="PaidHeld"/>): a purchase or
+    /// a gift, so the licence is worth fetching at once. False without a read before.
+    /// </summary>
+    public static bool Bought(IReadOnlySet<string>? before, IReadOnlySet<string> now) => before is not null && now.Any(id => !before.Contains(id));
 
     /// <summary>"lite", "trial", or null: the offer's free tier.</summary>
     public static string? TierOf(string id, PlanInputs inputs) => inputs.Offers?.Plugin(id)?.FreeTier;

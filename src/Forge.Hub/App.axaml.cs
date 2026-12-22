@@ -106,7 +106,7 @@ public partial class App : Application
         var check = new NativeMenuItem("Check for updates now");
         check.Click += async (_, _) =>
         {
-            var r = await _watcher.CheckAsync();
+            var r = await _watcher.CheckAsync(forceLicence: true);
             if (r is null) Toasts.Show("Kovati Hub", "Could not check for updates. Nothing changed.");
             else if (r.Count == 0) Toasts.Show("Kovati Hub", "Everything is up to date.");
             else { Announce(r, force: true); ShowUpdates(); }

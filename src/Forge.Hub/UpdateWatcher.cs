@@ -94,16 +94,19 @@ public sealed class UpdateWatcher : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    /// <summary>One check. Null when the network and the cache both had nothing to say.</summary>
-    public async Task<WatchResult?> CheckAsync(CancellationToken ct = default)
+    /// <summary>
+    /// One check. Null when the network and the cache both had nothing to say. <paramref name="forceLicence"/>: a person
+    /// asked (the tray's "Check for updates now"), so the licence is fetched whatever its age.
+    /// </summary>
+    public async Task<WatchResult?> CheckAsync(CancellationToken ct = default, bool forceLicence = false)
     {
         await _gate.WaitAsync(ct);
         try
         {
-            // The licence rides on it too (once the last good fetch is 20 hours old); it never fails the check either.
+            // The licence rides on it too (once the last good fetch is 20 hours old, or when asked); it never fails the check either.
             try
             {
-                var outcome = await _licence.RefreshAsync(force: false, ct);
+                var outcome = await _licence.RefreshAsync(forceLicence, ct);
                 if (outcome is Forge.Core.Licence.LicenceFetchOutcome.Updated or Forge.Core.Licence.LicenceFetchOutcome.Refused) LicenceChanged?.Invoke();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { }

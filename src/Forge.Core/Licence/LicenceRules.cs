@@ -193,6 +193,20 @@ public static class LicenceWords
 
     private static string Days(int n) => n == 1 ? "1 day" : $"{n} days";
 
+    /// <summary>What Restore licence says when it is done.</summary>
+    public static string RefreshLine(LicenceFetchOutcome outcome) => outcome switch
+    {
+        LicenceFetchOutcome.Updated or LicenceFetchOutcome.Unchanged => "Licence refreshed.",
+        LicenceFetchOutcome.Off => "Licences are not switched on at Kovati yet. Nothing changed.",
+        LicenceFetchOutcome.Refused => "Kovati did not accept this sign-in. Sign in again.",
+        LicenceFetchOutcome.EmailNotConfirmed => Entitlements.FirebaseEntitlements.ConfirmEmailMessage,
+        LicenceFetchOutcome.NotSignedIn => "Sign in to get your licence.",
+        LicenceFetchOutcome.Invalid => "The licence from Kovati did not check out, so the one on this computer stays.",
+        LicenceFetchOutcome.WriteFailed => "The licence file is in use by another program. Try again in a moment.",
+        LicenceFetchOutcome.RateLimited => "Kovati was asked too often for the licence. Try again later; your licence keeps working.",
+        _ => "Could not reach Kovati. Your licence keeps working.",
+    };
+
     /// <summary>Settings' one explanatory line.</summary>
     public const string SettingsLine = "Paid tools check this file. It is refreshed once a day and stays valid for 30 days offline.";
 }
