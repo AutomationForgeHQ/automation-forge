@@ -37,7 +37,7 @@ public partial class MainViewModel
 
     private LicenceService CreateLicenceService()
     {
-        var service = new LicenceService(_http, () => _entitlements.Account, (_, ct) => _entitlements.IdTokenAsync(ct));
+        var service = new LicenceService(_http, () => _entitlements.Account, (_, ct) => _entitlements.IdTokenAsync(ct), signInStored: () => AuthState.Exists);
         service.Changed += () => Dispatcher.UIThread.Post(LicenceChanged);
         return service;
     }
@@ -81,9 +81,8 @@ public partial class MainViewModel
     internal async Task<LicenceFetchOutcome> RefreshLicenceAsync(bool force, bool say = false)
     {
         if (!_entitlements.IsSignedIn) return LicenceFetchOutcome.NotSignedIn;
-        LicenceFetchOutcome outcome;
-        try { outcome = await Licence.RefreshAsync(force); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException) { outcome = LicenceFetchOutcome.Offline; }
+        var fetch = _licenceFetch = FetchLicenceAsync(force);
+        var outcome = await fetch;
         _licenceSnapshot = null;
         Rebuild();
         if (say) Say(outcome switch
@@ -101,24 +100,64 @@ public partial class MainViewModel
         return outcome;
     }
 
+    private async Task<LicenceFetchOutcome> FetchLicenceAsync(bool force)
+    {
+        try { return await Licence.RefreshAsync(force); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException) { return LicenceFetchOutcome.Offline; }
+    }
+
+    /// <summary>The licence fetch this window started last, so a purchase waits for one under way instead of asking twice.</summary>
+    private Task<LicenceFetchOutcome>? _licenceFetch;
+
+    /// <summary>
+    /// Fetch the licence for paid plugins it should list (<paramref name="ids"/>, of the account <paramref name="uid"/>). A
+    /// fetch already under way (the one at start or at sign-in) may bring them, or be told no: then it is not asked again.
+    /// </summary>
+    private async Task FetchLicenceForAsync(string uid, IReadOnlyList<string> ids)
+    {
+        LicenceFetchOutcome? outcome = null;
+        if (_licenceFetch is { IsCompleted: false } running)
+        {
+            outcome = await running;
+            if (_entitlements.Account?.Uid != uid) return;
+            _licenceSnapshot = null;
+            if (outcome is LicenceFetchOutcome.Updated or LicenceFetchOutcome.Unchanged
+                && ids.All(id => LicenceSnapshot.Payload?.Product(id) is not null)) return;
+            // No answer, or "not now": the same as asking again would give. Anything else (not due, the email was not confirmed yet): ask.
+            if (outcome is not (LicenceFetchOutcome.Offline or LicenceFetchOutcome.ServerError or LicenceFetchOutcome.RateLimited or LicenceFetchOutcome.Off)) outcome = null;
+        }
+        outcome ??= await RefreshLicenceAsync(force: true);
+        // Not answered: the next read asks again. Answered: once is enough, also when the licence still leaves it out.
+        if (outcome is LicenceFetchOutcome.Offline or LicenceFetchOutcome.ServerError or LicenceFetchOutcome.RateLimited)
+            foreach (var id in ids) _licenceAskedFor.Remove($"{uid}/{id}");
+    }
+
     /// <summary>"Restore licence" on a row: the refresh, always asked, said out loud.</summary>
     internal Task RestoreLicenceAsync() => RefreshLicenceAsync(force: true, say: true);
 
     /// <summary>
     /// What the account holds and how (GET me `licensed`), and the offers (GET catalogue). <paramref name="asked"/>: the
-    /// person pressed Refresh, so the offers are read again rather than from the day's cache. Returns true when a paid
-    /// plugin is held now that was not at the last read for this account: a purchase (or a gift) to fetch the licence for.
+    /// person pressed Refresh, so the offers are read again rather than from the day's cache. Returns the paid plugins to
+    /// fetch the licence for: held now and not at the last read for this account (a purchase or a gift), or held licensed
+    /// and not on the licence here (bought while the hub was closed, or no licence here yet; asked once per run). Null when the account signed
+    /// out, or another one signed in, while it was asked: then nothing is touched.
     /// </summary>
-    private async Task<bool> LoadHoldingsAsync(IReadOnlySet<string> owned, bool asked)
+    private async Task<IReadOnlyList<string>?> LoadHoldingsAsync(string uid, IReadOnlySet<string> owned, bool asked)
     {
-        var uid = _entitlements.Account?.Uid;
-        var before = uid is not null && uid == _heldFor ? PaidHeld(_owned, _licensed) : null;
-        _licensed = uid is null ? null : await _entitlements.LicensedAsync();
-        _offers = await AccountCatalogue.GetAsync(_http, force: asked) ?? _offers;
+        var before = uid == _heldFor ? PaidHeld(_owned, _licensed) : null;
+        var licensed = await _entitlements.LicensedAsync();
+        var offers = await AccountCatalogue.GetAsync(_http, force: asked);
+        _offers = offers ?? _offers; // no account's: kept whoever is signed in now
+        if (_entitlements.Account?.Uid != uid) return null;
+        _licensed = licensed;
         _heldFor = uid;
-        if (before is null) return false;
-        return PaidHeld(owned, _licensed).Except(before, StringComparer.OrdinalIgnoreCase).Any();
+        var fetch = FreeTiers.MissingFromLicence(licensed, LicenceSnapshot.Payload).Where(id => _licenceAskedFor.Add($"{uid}/{id}")).ToList();
+        if (before is not null) fetch.AddRange(PaidHeld(owned, licensed).Except(before, StringComparer.OrdinalIgnoreCase).Select(PluginOf));
+        return fetch.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
+
+    /// <summary>"uid/plugin" the licence was fetched for because it did not list it: asked once per run, not on every read.</summary>
+    private readonly HashSet<string> _licenceAskedFor = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Read the offers when nobody is signed in (GET catalogue needs no account), so a row can say a free tier exists.</summary>
     private async Task LoadOffersAsync(bool asked) => _offers = await AccountCatalogue.GetAsync(_http, force: asked) ?? _offers;
@@ -130,9 +169,12 @@ public partial class MainViewModel
                    ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var id in owned) if (paid.Count == 0 || paid.Contains(id)) set.Add(id);
-        foreach (var id in licensed ?? Enumerable.Empty<string>()) set.Add(id + ":licensed");
+        foreach (var id in licensed ?? Enumerable.Empty<string>()) set.Add(id + LicensedMark);
         return set;
     }
+
+    private const string LicensedMark = ":licensed";
+    private static string PluginOf(string held) => held.EndsWith(LicensedMark, StringComparison.Ordinal) ? held[..^LicensedMark.Length] : held;
 
     /// <summary>What the free-tier rules read for the selected engine.</summary>
     private AccessInputs? Access() => SelectedEngine is null ? null : new AccessInputs

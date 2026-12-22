@@ -32,10 +32,15 @@ public sealed class LicenceService
     private readonly Func<StoredAccount, CancellationToken, Task<string>> _idToken;
     private readonly Func<DateTimeOffset> _clock;
     private readonly Func<string> _apiUrl;
+    private readonly Func<bool> _signInStored;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    /// <param name="signInStored">
+    /// Whether a sign-in is kept on this computer even when <paramref name="account"/> gives none (its file was busy, or the
+    /// other Hub signed in): then no licence is removed. Null: no account means signed out.
+    /// </param>
     public LicenceService(HttpClient http, Func<StoredAccount?> account, Func<StoredAccount, CancellationToken, Task<string>> idToken,
-        LicenceStore? store = null, Func<DateTimeOffset>? clock = null, Func<string>? apiUrl = null)
+        LicenceStore? store = null, Func<DateTimeOffset>? clock = null, Func<string>? apiUrl = null, Func<bool>? signInStored = null)
     {
         _http = http;
         _account = account;
@@ -43,13 +48,15 @@ public sealed class LicenceService
         Store = store ?? new LicenceStore();
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         _apiUrl = apiUrl ?? (() => CloudConfig.ApiUrl);
+        _signInStored = signInStored ?? (() => false);
     }
 
     /// <summary>For a process that does not hold the window's sign-in (the watcher in the tray, the CLI): the stored sign-in, read each time.</summary>
     public static LicenceService ForStoredAccount(HttpClient http, LicenceStore? store = null)
     {
         var auth = new FirebaseAuth(http);
-        return new LicenceService(http, () => CloudConfig.Configured ? AuthState.Load() : null, (a, ct) => auth.IdTokenAsync(a.RefreshToken, ct), store);
+        return new LicenceService(http, () => CloudConfig.Configured ? AuthState.Load() : null, (a, ct) => auth.IdTokenAsync(a.RefreshToken, ct), store,
+            signInStored: () => AuthState.Exists);
     }
 
     public LicenceStore Store { get; }
@@ -77,8 +84,8 @@ public sealed class LicenceService
             var account = _account();
             if (account is null)
             {
-                // Signed out: no licence stays behind.
-                if (Store.DiscardIfNotFor(null)) Changed?.Invoke();
+                // Signed out: no licence stays behind. A sign-in that is here but could not be read is not signed out.
+                if (!_signInStored() && Store.DiscardIfNotFor(null)) Changed?.Invoke();
                 return LicenceFetchOutcome.NotSignedIn;
             }
             if (Store.DiscardIfNotFor(account.Uid)) Changed?.Invoke();
@@ -94,6 +101,7 @@ public sealed class LicenceService
 
             check.LastAttemptAt = now;
             var outcome = await FetchAsync(account, check, now, ct);
+            if (!IsCurrent(account)) return LicenceFetchOutcome.NotSignedIn; // signed out meanwhile: no record of that account stays
             check.LastOutcome = outcome;
             Store.SaveCheck(check);
             if (outcome is LicenceFetchOutcome.Updated or LicenceFetchOutcome.Refused) Changed?.Invoke();
@@ -106,6 +114,7 @@ public sealed class LicenceService
     {
         string token;
         try { token = await _idToken(account, ct); }
+        catch (EntitlementException ex) when (ex.Code == FirebaseEntitlements.Unreadable) { return LicenceFetchOutcome.Offline; } // something in between answered
         catch (EntitlementException) { return LicenceFetchOutcome.NotSignedIn; } // the sign-in no longer renews: keep the file, it runs out by itself
         catch (HttpRequestException) { return LicenceFetchOutcome.Offline; }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return LicenceFetchOutcome.Offline; }
@@ -125,6 +134,9 @@ public sealed class LicenceService
             byte[] body;
             try { body = await resp.Content.ReadAsByteArrayAsync(ct); }
             catch (HttpRequestException) { return LicenceFetchOutcome.Offline; }
+
+            // Signed out, or somebody else signed in, while it was asked: the answer is not for this computer any more.
+            if (!IsCurrent(account)) return LicenceFetchOutcome.NotSignedIn;
 
             switch (resp.StatusCode)
             {
@@ -156,6 +168,8 @@ public sealed class LicenceService
             }
         }
     }
+
+    private bool IsCurrent(StoredAccount asked) => _account()?.Uid == asked.Uid;
 
     /// <summary>A 429's Retry-After (seconds or a date), at least a minute, at most <see cref="LicenceRules.MaxRetryAfter"/>; an hour when it gives none.</summary>
     private static TimeSpan RetryAfter(HttpResponseMessage resp, DateTimeOffset now)

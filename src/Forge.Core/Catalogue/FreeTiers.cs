@@ -59,6 +59,14 @@ public static class FreeTiers
     /// <summary>"lite", "trial", or null: the offer's free tier.</summary>
     public static string? TierOf(string id, AccessInputs inputs) => inputs.Offers?.Plugin(id)?.FreeTier;
 
+    /// <summary>
+    /// What the account holds licensed and the licence on this computer does not list: bought while the hub was closed, so
+    /// there was no read before to compare with. Without a licence for this account that is all of it: the normal check
+    /// waits an hour after a refusal (an email not confirmed yet), and by now the account may be let in.
+    /// </summary>
+    public static IReadOnlyList<string> MissingFromLicence(IReadOnlySet<string>? licensed, Licence.LicencePayload? licence) =>
+        licensed is null ? [] : licensed.Where(id => licence?.Product(id) is null).ToList();
+
     /// <summary>The first version a free-tier download may have, when the offer says.</summary>
     public static string? FloorOf(string id, AccessInputs inputs) => inputs.Offers?.Plugin(id)?.TierSince;
 

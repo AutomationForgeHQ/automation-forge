@@ -72,6 +72,7 @@ public partial class App : Application
             };
             _desktop.MainWindow = _window;
         }
+        else if (!_window.IsVisible) (_window.DataContext as MainViewModel)?.Reopened();
         _window.Show();
         if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
         _window.Activate();
