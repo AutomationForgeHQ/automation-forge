@@ -34,6 +34,46 @@ internal sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> 
     }
 }
 
+/// <summary>The account service's offers, in a file the Automation Forge Hub reads and writes too.</summary>
+public class AccountCatalogueCacheTests : IDisposable
+{
+    private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("forge-offers-");
+    private readonly string? _before = Environment.GetEnvironmentVariable("FORGE_DATA_DIR");
+    private string CachePath => Path.Combine(_dir.FullName, "account-catalogue.json");
+
+    public AccountCatalogueCacheTests() => Environment.SetEnvironmentVariable("FORGE_DATA_DIR", _dir.FullName);
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("FORGE_DATA_DIR", _before);
+        _dir.Delete(true);
+    }
+
+    private static HttpClient Answering(string body) => new(new StubHandler(_ => StubHandler.Json(body)));
+
+    [Fact]
+    public async Task The_answer_replaces_the_file_whole()
+    {
+        File.WriteAllText(CachePath, new string(' ', 5000));
+        const string body = """{ "payments": "stripe", "plugins": [ { "id": "TerrainForge" } ] }""";
+        Assert.True((await Cloud.AccountCatalogue.GetAsync(Answering(body), force: true))!.PaymentsLive);
+        Assert.Equal(body, File.ReadAllText(CachePath));
+        Assert.Empty(Directory.GetFiles(_dir.FullName, "*.tmp"));
+        Assert.NotNull((await Cloud.AccountCatalogue.GetAsync(Answering("not asked")))!.Plugin("TerrainForge")); // from the file, for a day
+    }
+
+    [Fact]
+    public async Task While_another_Hub_holds_the_file_the_answer_still_counts_and_the_file_stays_whole()
+    {
+        const string old = """{ "payments": "simulated", "plugins": [] }""";
+        File.WriteAllText(CachePath, old);
+        using (new FileStream(CachePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.True((await Cloud.AccountCatalogue.GetAsync(Answering("""{ "payments": "stripe", "plugins": [] }"""), force: true))!.PaymentsLive);
+        Assert.Equal(old, File.ReadAllText(CachePath));
+        Assert.Empty(Directory.GetFiles(_dir.FullName, "*.tmp"));
+    }
+}
+
 /// <summary>Slice 5: the catalogue from the website, through the cache, under the loader's rule.</summary>
 public class CatalogueClientTests : IDisposable
 {

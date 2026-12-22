@@ -50,8 +50,9 @@ public sealed class AccountCatalogue
             var fresh = Parse(text);
             if (fresh is null) return force ? cached : null;
             fresh.ReadAt = DateTimeOffset.UtcNow;
-            Directory.CreateDirectory(Paths.DataDir);
-            await File.WriteAllTextAsync(CachePath, text, ct);
+            // The Automation Forge Hub keeps the same file in the same folder: written whole, so neither ever reads half of it.
+            try { Licence.LicenceStore.WriteAtomically(CachePath, System.Text.Encoding.UTF8.GetBytes(text)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // the answer stands; the next read asks again
             return fresh;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException)
