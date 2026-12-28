@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T11:21:06Z",
+  "generatedAt": "2026-12-28T11:23:06Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -3839,13 +3839,13 @@
       "source": null,
       "versions": [
         {
-          "version": "0.2.1",
+          "version": "0.3.0",
           "engine": "5.8",
           "platform": "Win64",
           "channel": "stable",
-          "sha256": "1a0c1f196c922a17a1944352ab578224c3c68a9e0c2ef759f8f4be98874c0ff4",
-          "size": 9613117,
-          "releasedAt": "2026-12-22T20:19:28Z",
+          "sha256": "349701d33175621a0196ae4c61136efc23e53500d0c1d12837e1f56b52f9a33c",
+          "size": 10037415,
+          "releasedAt": "2026-12-28T11:20:44Z",
           "url": null,
           "symbols": null,
           "notes": null
@@ -3898,6 +3898,18 @@
       "dependencies": [],
       "source": null,
       "versions": [
+        {
+          "version": "0.2.0",
+          "engine": "5.9",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgematerial-v0.2.0/TerrainForgeMaterial-0.2.0-UE5.9-Win64.zip",
+          "size": 1300869,
+          "sha256": "91c7910f44eef0dac4d5dd25fc4325d9bce41062e6d4a400311569338e19ee25",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgematerial-v0.2.0/TerrainForgeMaterial-0.2.0-UE5.9-Win64-symbols.zip",
+          "releasedAt": "2026-12-28T11:22:46Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/terrainforgematerial-v0.2.0"
+        },
         {
           "version": "0.1.0",
           "engine": "5.8",
