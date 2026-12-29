@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-29T14:35:45Z",
+  "generatedAt": "2026-12-29T14:51:25Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -107,6 +107,7 @@
       "members": [
         "TerrainForge",
         "TerrainForgeBiomes",
+        "TerrainForgeBiomesToolset",
         "TerrainForgeMaterial",
         "TerrainForgeMaterialToolset",
         "TerrainForgeToolset"
@@ -3895,13 +3896,13 @@
       "source": null,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.1.1",
           "engine": "5.9",
           "platform": "Win64",
           "channel": "stable",
-          "sha256": "caa89874bcf64bf0aaefc1e5f97bd9034663da7818a8358d9614a0a92e841e23",
-          "size": 58648771,
-          "releasedAt": "2026-12-28T11:29:37Z",
+          "sha256": "efe663fbd0f6977e64889081fcd77c772ea90e08017def273a8bd4b2d0531c81",
+          "size": 64034625,
+          "releasedAt": "2026-12-29T14:12:00Z",
           "url": null,
           "symbols": null,
           "notes": null
@@ -3929,6 +3930,37 @@
           "version": "0.1.0",
           "date": "2026-12-28",
           "body": "**First release (experimental).** Plants, rocks, deadwood and ground cover that follow the paint layers of your landscape,\nmade as PCG graphs you can open and edit. It works on any landscape and needs no other plugin of ours. Runs on Unreal Engine\n5.9, and on 5.8.4 or later.\n\n### Added\n- **Biome volumes.** A volume places its plants, rocks and props when you generate it in the editor, and the level\n  saves them. Opening the level, Play in the editor and a packaged game show what the level saved, without generating.\n  The Biome panel names every volume that has nothing saved.\n- **Biome templates, ready-made layers and bricks.** Ready-made biomes and layers that work with any plant palette, built\n  from the plugin's text resources on each engine. Adding a ready-made layer copies it into your recipe as a layer of your\n  own.\n- **Placeholder plants you can recognise.** The Alpine template comes with simple meshes in a realistic and a stylized\n  look: spruces, larches, stone pines, shrubs, ferns, grass, flowers, moss, rocks and deadwood, at real size.\n- **New Biome and Use my own meshes.** Two windows that lead you page by page.\n  - **New Biome** makes a biome from a template: choose a template, a style, a place and a name. The cards show a picture of\n    the biome, or some of its plants while there is no picture. The **Place** page says which layers will not grow because\n    their ground paint is missing. Without any paint the biome grows as a natural mix of the template's first two grounds, for\n    example forest and meadow in patches, or as one of them alone. The folder and the seed are in a fold, for when you want them.\n  - **Use my own meshes** puts your own meshes (Fab, Megascans, Megaplants or studio art) in place of the template's\n    placeholders. The plants stay where they are and no mesh is changed. Sizes and quality are in words, and a tick shows\n    your meshes as wide as the placeholder. When a mesh would be grey because its material needs a plugin that is off, the\n    window names the plugin. It opens from the Content Browser, the **New Biome** window and the Biome panel.\n  - Both have **Back** and **Next** on their pages, and say beside the buttons what is still missing.\n- **Biome panel.** Lists the biomes of the level and starts a new one from the picture of a template. For a selected biome it shows\n  its layers with pictures, amounts and the number of plants in the level, the ground and water, and messages in plain words, many\n  with a button that fixes the problem. When the ground does not fit, one line says which layers cannot grow, why, and what to\n  press. **Overview**, **Tune** and **Author** show more step by step.\n  - A layer that grew nothing says why. **Author** explains in sentences how a layer depends on the others, with a button that\n    puts it right.\n  - **Paint the ground...** opens Landscape mode, and the panel stays on your biome while you paint.\n  - The first time it opens as a tab beside Details.\n  - Undo and redo keep the plants you see until the new ones are there.\n  - You can select something else while a biome is being planted: it is finished, and the panel shows it again when you come back.\n  - Above 1x, **Amount** adds plants and lets them stand closer together.\n- **Boxes that keep plants out, rivers and roads** plant only the biomes they touch when you add, move or delete them, a second after your\n  last change. The Biome panel says which biome is planted and why. **Stop** finishes that one and leaves the others as they are.\n- **Plants stay out of the river.** The **New Biome** window finds every river and lake with the actor tag `Biome.Water`. For a\n  biome that is there already, **Keep plants out of rivers...** in the Biome panel and **Keep the whole biome dry** in the\n  Workshop give the same rules. They measure along the river, so the land inside a bend keeps its plants, or follow the paints\n  `RiverChannel` and `RiverBanks` where your landscape has them. The panel asks once and says what will change; one undo takes it\n  back. Water plants stay in the water. No tag yet? Press **Keep plants out of rivers...**: when it finds no water, it offers to\n  mark the river you select.\n- **Natural edges and clearings.** A biome no longer has to end like a box. **Edge** in the Biome panel breaks its sides up into groups,\n  gaps and single trees that get smaller towards the outside, and the grass ends softly; **Clearings** opens a part of the inside for\n  grass and flowers. Both follow the seed, so **Reroll** gives another edge. A new biome starts with an edge that fits its size, so it has\n  fewer trees than its box could hold; at 0 it is planted right up to the straight sides. Where two biomes touch, the plants go on from\n  one to the next. Biomes you saved before keep their plants, with one exception: a saved biome with an amount\n  above 1x gets more plants the next time it is built.\n- **Rerolls** of one biome, one layer or a whole recipe.\n- **Biome Workshop** (**Window > Biome Workshop**, **Edit in Workshop** in the Biome panel, or double-click a recipe,\n  palette or kit). Shape a biome on a private 50 x 50 m sample without touching your level:\n  - Start from a picture of a biome. You always work on a copy.\n  - Layers in groups on the left, a live preview in the middle, and three tabs on the right: **Growth**,\n    **Plants** and **Ground**.\n  - **+ Add layer** shows ready-made layers with pictures: trees, ferns, grasses, flowers, moss, logs and rocks. Each one\n    brings its plants and rules that work at once, also in an empty biome.\n  - **Amount**, **Patchiness**, **Plant size** and one bar per rule for paint, slope, height, sun, water, roads and other\n    layers. **Sparse**, **Lush** and **Wild** change the whole biome at once.\n  - **Thicker in one area...** asks where: one click makes a new paint, with the brush in your hand, and a denser layer that\n    follows it. **Keep the whole biome dry** gives every layer that needs it a rule to stay out of the water.\n  - When your landscape does not have the ground paint of a layer, or it is not set up yet, **Create ...** adds it with one\n    press and leads you on to Landscape mode. One undo takes it back. The Biome panel and **New Biome** do the same, and when Unreal\n    cannot create the paint, they say why and what to do.\n  - A layer with no plants on the sample says what limits it most. Messages say what to do next, with a button where there is one.\n  - Click the ground to read why a plant grows there or not, with a button that changes it. **Where it can grow** shows\n    the same as a map, and **Show on the ground** shows what one rule alone does.\n  - **Plants** sets the share of each mesh in the mix, its sizes, depth and space. Only this layer and those that depend on it\n    change. Drop your own meshes on it, or replace one.\n  - Turn the mouse wheel to go to the spot under the cursor; **Frame** shows the whole sample again. The ground has the colour of\n    its paint: soil is brown, scree grey, meadow green.\n  - Undo for every step, **Before** to compare, **Start over**, and a question before anything unsaved is lost.\n  - **Save** writes your own recipe and palette to `/Game/Biomes/Workshop`. **Plant in level** puts them on the selected\n    biome or on a new one, checks the landscape paint, water and roads first, and can put the old recipe back.\n- **Test ground** (**Ground** tab). Rolling, hillside, river, flat, or one stripe per ground paint, with brushes to paint on the sample.\n  It never adds anything to a map.\n- **River clearance from the water's own width.** A `Biome.Water` river may state its water width with a second tag,\n  `Biome.WaterWidthCm=<cm>` (TerrainForge sets it on imported rivers). The clearance uses it when present; without\n  it, the widest `RiverWidth` of the river is read as before.\n- **Far grass** (Workshop, **Panels**). Real blades near the camera and a lighter mesh further away for the grass\n  of a placed biome: **Real blades up to** and **Soft change over** set the distances, and **Put the grass back** returns\n  the plain grass. A compatible opaque handoff material blends the pair per pivot, and grass is kept off the water by a\n  collision and local bank check.\n- **Grass colour on the ground.** **Write the colour** saves the grass coverage of the level as a texture that the\n  Landscape material can blend into its base colour, in 64 m tiles that change only where the grass changed. **Check\n  only** reports what is out of date. You save the texture yourself, and the plugin does not patch your Landscape\n  material.\n- **Rock and boulder embed** per variant, in centimetres, so a rock can sit in the ground.\n\n### Known issues\n- Nothing generates at runtime in this version.\n- Planting, grass distance and grass colour work on the level you have loaded. Load every biome of a World Partition\n  level before you write the grass colour; there is no automatic streaming.\n- Grass pairing needs the Landscape loaded and works on static meshes placed from palette slots.\n- **Rarely, one layer of a biome comes out wrong.** Its plants stand where another layer's plants would stand, or the layer is\n  almost empty. It can happen when a biome is planted many times in a row, for example while you drag a slider for long, or when\n  many biomes are planted at once: two steps get the same number in Unreal's PCG cache by chance. Wait a few seconds and\n  generate the biome again.\n- Unreal Engine 5.8 cannot open what you saved with 5.9."
+        }
+      ]
+    },
+    {
+      "id": "TerrainForgeBiomesToolset",
+      "set": "terrainforge",
+      "role": "toolset",
+      "distribution": "open",
+      "dependencies": [
+        "TerrainForgeBiomes"
+      ],
+      "source": "https://github.com/AutomationForgeHQ/TerrainForgeBiomesToolset",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "engine": "5.9",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgebiomestoolset-v0.1.0/TerrainForgeBiomesToolset-0.1.0-UE5.9-Win64.zip",
+          "size": 268676,
+          "sha256": "dd5d61b24fa78845b71a6cc8e25e947e611e2abf24595e64a70d5ad5b2d53612",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgebiomestoolset-v0.1.0/TerrainForgeBiomesToolset-0.1.0-UE5.9-Win64-symbols.zip",
+          "releasedAt": "2026-12-29T14:50:46Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/terrainforgebiomestoolset-v0.1.0"
+        }
+      ],
+      "changelog": [
+        {
+          "version": "0.1.0",
+          "date": "2026-12-29",
+          "body": "**First release (experimental): the agent tools of TerrainForge Biomes.** Requires TerrainForge Biomes 0.1.1.\n\n### Added\n- 28 tools through Unreal's toolset registry: measure the ground, make, copy and move biomes, change amounts, layers and\n  rules, map and add ground paints, keep water, roads and free areas clear, use the project's own meshes, plant, look, and take\n  changes back. They call the code of the Biome panel, on the same biomes and recipes.\n- `PlantBiome` returns when every plant stands, with the count of each layer, for an empty one the reason, and a list of\n  everything that is not saved yet.\n- The ground is told with what a person would notice: a paint that covers a part of it and that no layer grows on, and a\n  landscape whose stored slopes are not those of its shape.\n- Three agent skills: planting a biome, finding out why something does not grow, and changing what grows.\n- Errors say what to do next. A change that would also reach other biomes with the same recipe is refused until it is agreed.\n- A mark says what it does not do: a biome that was made before a river or a road was marked is named, because its layers need\n  rules about it first.\n- A biome above 250 x 250 m is not made, copied or enlarged before the user has agreed.\n\n### Compatibility\n- Unreal Engine 5.8.4 or later and 5.9, one download for each. Windows, editor only.\n\n### Known issues\n- The editor waits while the meshes of a folder are measured. Name the folder with the plants, not the whole project.\n- New ground paints start empty. There is no tool here to paint them.\n- For a road that is marked after the biome was made, the rule from `SetLayerRule` measures to the box around the whole road. For a\n  bent or slanting road use **Keep plants off roads...** in the Biome panel, or mark the road before you make the biome.\n- Some tree and plant materials look dark or black on mirrored copies. Set the **Mirror Probability** of that\n  layer to 0, under **Vary** in the recipe asset. Rocks are fine."
         }
       ]
     },
