@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-29T14:12:24Z",
+  "generatedAt": "2026-12-29T14:35:45Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -3907,13 +3907,13 @@
           "notes": null
         },
         {
-          "version": "0.1.0",
+          "version": "0.1.1",
           "engine": "5.8",
           "platform": "Win64",
           "channel": "stable",
-          "sha256": "143fa09a9d85e118e33a31a055203e82df5cdeb0d31af1f151ee5a88d84fc8b9",
-          "size": 56760235,
-          "releasedAt": "2026-12-28T11:29:37Z",
+          "sha256": "e7c3ecee3e3bf99fa94bcdfd39f40a63cd3234c9db4969cabc94d763399bfc51",
+          "size": 62117220,
+          "releasedAt": "2026-12-29T14:12:00Z",
           "url": null,
           "symbols": null,
           "notes": null
