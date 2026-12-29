@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-29T14:51:25Z",
+  "generatedAt": "2026-12-29T15:00:54Z",
   "releases": "https://github.com/AutomationForgeHQ/releases",
   "channels": [
     "stable",
@@ -3952,6 +3952,18 @@
           "size": 268676,
           "sha256": "dd5d61b24fa78845b71a6cc8e25e947e611e2abf24595e64a70d5ad5b2d53612",
           "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgebiomestoolset-v0.1.0/TerrainForgeBiomesToolset-0.1.0-UE5.9-Win64-symbols.zip",
+          "releasedAt": "2026-12-29T14:50:46Z",
+          "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/terrainforgebiomestoolset-v0.1.0"
+        },
+        {
+          "version": "0.1.0",
+          "engine": "5.8",
+          "platform": "Win64",
+          "channel": "stable",
+          "url": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgebiomestoolset-v0.1.0/TerrainForgeBiomesToolset-0.1.0-UE5.8-Win64.zip",
+          "size": 268422,
+          "sha256": "f7baab19bd45eb534cf4634525bbb2e15eba8591563ebe848efb10e0c18a846f",
+          "symbols": "https://github.com/AutomationForgeHQ/releases/releases/download/terrainforgebiomestoolset-v0.1.0/TerrainForgeBiomesToolset-0.1.0-UE5.8-Win64-symbols.zip",
           "releasedAt": "2026-12-29T14:50:46Z",
           "notes": "https://github.com/AutomationForgeHQ/releases/releases/tag/terrainforgebiomestoolset-v0.1.0"
         }
