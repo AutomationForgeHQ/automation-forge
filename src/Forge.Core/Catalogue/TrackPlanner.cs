@@ -494,6 +494,8 @@ public static class ProductFacts
             var paid = product.Plugins.Any(id => manifest.Plugin(id) is { IsPaid: true } p && p.Versions.Count > 0);
             return paid ? "paid" : "free-tier";
         }
+        // Free when this catalogue was written, and paid since (MotionForge Quality 0.2.0): the list of releases is newer.
+        if (product.Price == "free" && product.MainComponent is { } main && manifest.Plugin(main) is { IsPaid: true, Versions.Count: > 0 }) return "paid";
         return product.Price;
     }
 

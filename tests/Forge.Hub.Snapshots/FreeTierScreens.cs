@@ -43,7 +43,16 @@ internal static partial class Screens
         // The manifest with TerrainForge 0.2.0, the first build that enforces Lite, beside 0.1.0.
         var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(repo, "manifest.json")))!;
         foreach (var p in manifest["plugins"]!.AsArray())
-            if (p!["id"]!.GetValue<string>() == "TerrainForge")
+            if (p!["id"]!.GetValue<string>() == "MotionForgeQuality")
+            {
+                // Free up to 0.1.2, paid from 0.2.0: the list of releases then only has the paid one.
+                p["distribution"] = "paid";
+                p["versions"] = new JsonArray(JsonNode.Parse("""
+                    { "version": "0.2.0", "engine": "5.8", "platform": "Win64", "channel": "stable", "sha256": null, "size": 2400000,
+                      "releasedAt": "2026-12-01T10:00:00Z", "url": null, "symbols": null, "notes": null }
+                    """));
+            }
+            else if (p["id"]!.GetValue<string>() == "TerrainForge")
                 p["versions"]!.AsArray().Add(JsonNode.Parse("""
                     { "version": "0.2.0", "engine": "5.8", "platform": "Win64", "channel": "stable", "sha256": null, "size": 9400000,
                       "releasedAt": "2026-11-20T10:00:00Z", "url": null, "symbols": null, "notes": null }
@@ -71,9 +80,50 @@ internal static partial class Screens
         FreeTierScenario("ft_lite_installed", receipts: [("TerrainForge", "0.2.0")], owned: [], licensed: [], key.Envelope(LicSub, now.AddHours(-1), none), key, now);
         FreeTierScenario("ft_licensed", receipts: [("TerrainForge", "0.2.0")], owned: ["TerrainForge"], licensed: ["TerrainForge"], key.Envelope(LicSub, now.AddMinutes(-5), bought), key, now);
 
+        FreeOnceScenario("ft_free_once", now, licensed: []);
+        FreeOnceScenario("ft_free_once_bought", now, licensed: ["MotionForgeQuality"]);
+
         Environment.SetEnvironmentVariable(LicenceKeys.DevKeysVariable, null);
         Environment.SetEnvironmentVariable("FORGE_MEDIA_URL", null);
         Console.WriteLine($"done: {outDir}");
+    }
+
+    /// <summary>Added while it was free, paid now: "Purchase to update" and why, on the product page, in the library and on Components.</summary>
+    private static void FreeOnceScenario(string name, DateTimeOffset now, string[] licensed)
+    {
+        if (!Want(name)) return;
+        var (window, vm) = Open(name, receipts: [("AutomationForgeHub", "0.2.5"), ("AutomationForge", "0.1.1"), ("MotionForge", "0.4.2"), ("MotionForgeQuality", "0.1.2"), ("MotionForgeQualityToolset", "0.1.2")], prepare: (_, data) =>
+            File.WriteAllText(Path.Combine(data, "account-catalogue.json"), FreeTierOffers.Replace("\"plugins\": [", """
+                "plugins": [
+                { "id": "MotionForgeQuality", "name": "MotionForge Quality", "price": { "amount": 4999, "currency": "usd" }, "forSale": true, "released": true, "tier": null,
+                  "versions": [ { "version": "0.2.0", "engine": "5.8", "platform": "Win64", "channel": "stable", "freeTier": false } ],
+                  "freeVersions": [ { "version": "0.1.2", "engine": "5.8", "platform": "Win64", "channel": "stable", "releasedAt": "2026-11-05T10:00:00Z" } ] },
+                """)));
+        vm.PreviewAccount("Snapshot Account", "snapshot@example.invalid", ["MotionForge", "MotionForgeQuality", "MotionForgeQualityToolset"], licensed);
+        vm.PreviewLicenceAccount(LicUid);
+        Snap.Pump(400);
+        vm.GoHome();
+        vm.OpenProduct("motionforge-quality");
+        Snap.Pump(800);
+        var page = (ProductPageViewModel)vm.CurrentPage!;
+        Console.WriteLine($"  {name}: chips [{string.Join(", ", page.Chips.Select(c => c.Text))}] · button '{page.ButtonText}' enabled={page.ButtonEnabled} · line '{page.ButtonLine}'");
+        Shot(window, $"hub_{name}_product");
+        vm.ShowLibrary();
+        Snap.Pump(400);
+        if (vm.CurrentPage is LibraryPageViewModel lib)
+        {
+            lib.Tab = LibraryTab.Installed;
+            Snap.Pump(400);
+            foreach (var r in lib.InstalledGroups.SelectMany(g => g.Rows)) Console.WriteLine($"    library {r.Id} {r.Version} · '{r.StateLine}' update={r.HasUpdate} · '{r.AlsoLine}'");
+            Shot(window, $"hub_{name}_library");
+        }
+        vm.ShowComponents();
+        Snap.Pump(400);
+        foreach (var r in vm.Sets.SelectMany(s => s.Plugins).Where(r => r.Id.StartsWith("MotionForgeQuality", StringComparison.Ordinal)))
+            Console.WriteLine($"    component {r.Id} · '{r.VersionLine}' · '{r.Status}' · '{r.ActionLabel}' can={r.CanAct} · '{r.AlsoLine}'");
+        Shot(window, $"hub_{name}_components");
+        Console.WriteLine($"    updates {vm.UpdatesCount}");
+        window.Close();
     }
 
     private static void FreeTierScenario(string name, (string id, string version)[] receipts, string[] owned, string[] licensed,
