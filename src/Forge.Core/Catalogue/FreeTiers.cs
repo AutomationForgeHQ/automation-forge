@@ -7,8 +7,8 @@ public enum PaidAccess
 {
     /// <summary>Not a paid plugin: free, added to the account on the first install.</summary>
     Free,
-    /// <summary>Paid, and the account gets what it got before free tiers: it holds it licensed, or (no free tier) it holds
-    /// it at all, or it is installed here already. Any build, the newest.</summary>
+    /// <summary>Paid, and held by a licensed route; or, when the account service did not say how it is held, held or installed
+    /// here at all. Any build, the newest.</summary>
     Full,
     /// <summary>Paid, not held licensed, and it has a free tier with a build for this engine: that build, which runs as Lite (or a trial).</summary>
     FreeTier,
@@ -16,6 +16,8 @@ public enum PaidAccess
     NeedsLicence,
     /// <summary>Paid, no free tier, not on the account.</summary>
     NotOwned,
+    /// <summary>Paid now, and added to the account while it was free: the versions from that time stay, and no paid one comes.</summary>
+    KeepsFree,
 }
 
 /// <summary>
@@ -23,6 +25,9 @@ public enum PaidAccess
 /// functions over <see cref="PlanInputs"/>. A paid plugin is installable when the account holds it licensed, or when its
 /// offer has a tier and the build to install has `freeTier: true`. Without those fields (an older API, the account
 /// catalogue not read yet) everything is as it was: a paid plugin installs only when the account holds it.
+///
+/// A paid plugin without a free tier that the account holds without a licence was added while it was free: it keeps the
+/// free versions and is asked to buy the paid ones. A copy that is only installed here is asked the same (Hub 0.4.7).
 /// </summary>
 public static class FreeTiers
 {
@@ -73,7 +78,16 @@ public static class FreeTiers
     /// </summary>
     public static bool NeedsBuying(PluginInfo plugin, PlanInputs inputs) =>
         plugin.Latest(inputs.Engine, inputs.Channel) is not null
-        && AccessOf(plugin, inputs) is PaidAccess.NotOwned or PaidAccess.NeedsLicence;
+        && NothingToHave(plugin, inputs);
+
+    /// <summary>Paid, and there is no build of it here that this account may have.</summary>
+    public static bool NothingToHave(PluginInfo plugin, PlanInputs inputs) =>
+        AccessOf(plugin, inputs) switch
+        {
+            PaidAccess.NotOwned or PaidAccess.NeedsLicence => true,
+            PaidAccess.KeepsFree => FreeBuild(plugin, inputs) is null,
+            _ => false,
+        };
 
     /// <summary>
     /// Whether a component's row offers an update. A free-tier copy never "updates" to an older build: its newest free-tier
@@ -125,7 +139,8 @@ public static class FreeTiers
         if (!plugin.IsPaid) return PaidAccess.Free;
         if (IsLicensed(plugin.Id, inputs)) return PaidAccess.Full;
         if (TierOf(plugin.Id, inputs) is null)
-            return inputs.Owned.Contains(plugin.Id) || inputs.Has(plugin.Id) ? PaidAccess.Full : PaidAccess.NotOwned;
+            return inputs.Licensed is null && inputs.Has(plugin.Id) ? PaidAccess.Full
+                : inputs.Owned.Contains(plugin.Id) ? PaidAccess.KeepsFree : PaidAccess.NotOwned;
         return FreeTierBuild(plugin, inputs) is not null ? PaidAccess.FreeTier : PaidAccess.NeedsLicence;
     }
 
@@ -134,8 +149,42 @@ public static class FreeTiers
     {
         PaidAccess.Free or PaidAccess.Full => plugin.Latest(inputs.Engine, inputs.Channel),
         PaidAccess.FreeTier => FreeTierBuild(plugin, inputs),
+        PaidAccess.KeepsFree => FreeBuild(plugin, inputs),
         _ => null,
     };
+
+    /// <summary>
+    /// The last version for this engine and channel from when a now paid plugin was free. The list of releases no longer
+    /// has it, so it comes from the account service's offer; the download answer brings its size and checksum.
+    /// </summary>
+    public static VersionInfo? FreeBuild(PluginInfo plugin, PlanInputs inputs) =>
+        inputs.Offers?.Plugin(plugin.Id)?.FreeVersions?
+            .Where(v => v.Engine == inputs.Engine && (inputs.Channel == Settings.Nightly || (v.Channel ?? Settings.Stable) == Settings.Stable) && Cloud.PlainVersion.Parse(v.Version) is not null)
+            .OrderByDescending(v => Cloud.PlainVersion.Parse(v.Version)!.Value)
+            .Select(v => new VersionInfo { Version = v.Version, Engine = v.Engine, Platform = v.Platform ?? "Win64", Channel = v.Channel ?? Settings.Stable, ReleasedAt = v.ReleasedAt ?? "" })
+            .FirstOrDefault();
+
+    /// <summary>
+    /// The newer build an installed copy could have, that this account must buy first; null when there is none, or when a
+    /// newer build it may have is still waiting.
+    /// </summary>
+    public static VersionInfo? PurchaseToUpdate(PluginInfo plugin, string installed, PlanInputs inputs) =>
+        AccessOf(plugin, inputs) is PaidAccess.NotOwned or PaidAccess.NeedsLicence or PaidAccess.KeepsFree
+        && !(BuildFor(plugin, inputs) is { } build && TrackPlanner.IsNewer(build.Version, installed))
+        && plugin.Latest(inputs.Engine, inputs.Channel) is { } newest && TrackPlanner.IsNewer(newest.Version, installed) ? newest : null;
+
+    /// <summary>
+    /// The installed plugin that <paramref name="plugin"/> needs and that must be bought before it can be updated. The two
+    /// belong together: the newest agent access over the free version of its tool may not load, so it waits with it.
+    /// </summary>
+    public static PluginInfo? WaitsFor(PluginInfo plugin, PlanInputs inputs) =>
+        inputs.Manifest.Closure(plugin).FirstOrDefault(d => d.Id != plugin.Id && inputs.Installed.TryGetValue(d.Id, out var have)
+                                                            && PurchaseToUpdate(d, have, inputs) is not null);
+
+    /// <summary>Why a newer version is not offered as an update: "0.1.2 was free and stays yours. 0.2.0 is paid."</summary>
+    public static string PurchaseLine(string installed, string newest, string? free) =>
+        free is not null && free == installed ? $"{free} was free and stays yours. {newest} is paid."
+            : $"{newest} is paid. Your {installed} stays as it is.";
 
     /// <summary>The newest build for this engine and channel that the free tier serves; never one below the floor.</summary>
     public static VersionInfo? FreeTierBuild(PluginInfo plugin, PlanInputs inputs)

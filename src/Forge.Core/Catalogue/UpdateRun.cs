@@ -121,7 +121,9 @@ public sealed record UpdateRun(IReadOnlyList<RunStep> Steps, IReadOnlyList<RunHo
             var build = FreeTiers.BuildFor(p, inputs);
             if (build is null && FreeTiers.AccessOf(p, inputs) == PaidAccess.NotOwned)
                 return (HoldReason.NotOwned, $"it needs {name(p.Id)}, which is not on your account.");
-            if (build is null || have is not null && !TrackPlanner.IsNewer(build.Version, have))
+            // The free version from before it was paid is older than what this one was made for.
+            var older = build is not null && FreeTiers.AccessOf(p, inputs) == PaidAccess.KeepsFree && TrackPlanner.IsNewer(newest.Version, build.Version);
+            if (build is null || older || have is not null && !TrackPlanner.IsNewer(build.Version, have))
                 return (HoldReason.NeedsLicence, $"it needs {name(p.Id)} {newest.Version}, which this account needs a licence for.");
             if (have is not null && inputs.Pins.ContainsKey(p.Id) && !askedFor.Contains(p.Id))
                 return (HoldReason.Pinned, $"it needs {name(p.Id)}, which is pinned at {have}. Unpin {name(p.Id)} first.");
@@ -150,7 +152,7 @@ public sealed record UpdateRun(IReadOnlyList<RunStep> Steps, IReadOnlyList<RunHo
                 return;
             }
             // A free-tier copy never goes back to an older build (FreeTiers.OffersUpdate): nothing to do.
-            if (!current && have is not null && FreeTiers.AccessOf(p, inputs) == PaidAccess.FreeTier && !TrackPlanner.IsNewer(build!.Version, have)) return;
+            if (!current && have is not null && FreeTiers.AccessOf(p, inputs) is PaidAccess.FreeTier or PaidAccess.KeepsFree && !TrackPlanner.IsNewer(build!.Version, have)) return;
             var needs = m.Closure(p).Where(d => d.Id != p.Id).ToList();
             foreach (var d in needs)
                 if (Blocks(d) is { } b)
@@ -187,6 +189,8 @@ public sealed record UpdateRun(IReadOnlyList<RunStep> Steps, IReadOnlyList<RunHo
                 if (Newest(p) is not { } newest || !TrackPlanner.IsNewer(newest.Version, inputs.Installed[id]) || !seen.Add(p.Id)) continue;
                 stays.Add(inputs.Pins.ContainsKey(p.Id)
                     ? $"{name(p.Id)} is pinned, so it stays at {inputs.Installed[id]}. If Unreal does not start, unpin and update it."
+                    : FreeTiers.WaitsFor(p, inputs) is { } first
+                        ? $"{name(p.Id)} stays at {inputs.Installed[id]}: it goes with {name(first.Id)}, which this account needs a licence for. If Unreal does not start, remove both."
                     : $"{name(p.Id)} stays at {inputs.Installed[id]}: this account needs a licence for {newest.Version}. If Unreal does not start, remove it.");
             }
         }

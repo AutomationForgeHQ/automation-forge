@@ -559,6 +559,12 @@ public sealed partial class CapabilityRowModel : ObservableObject
             InstalledText = $"Installed · {have}";
             var newer = product.Plugins.Concat(product.AgentPlugins).Select(id => TrackPlanner.NewerVersion(id, inputs)).FirstOrDefault(v => v is not null);
             UpdateText = status == ProductStatus.Update ? $"Update to {TrackPlanner.NewerVersion(main2, inputs) ?? newer}" : "";
+            if (UpdateText.Length == 0 && hub.IsSignedIn && hub.PaymentsLive && ProductFacts.PurchaseToUpdate(product, inputs) is { } paid)
+            {
+                PurchaseToUpdate = true;
+                UpdateText = "Purchase to update";
+                ExtraLine = paid.Why;
+            }
         }
 
         if (product is not null && (inputs is not null ? ProductFacts.FreeTierPromised(product, inputs) : ProductFacts.FreeTierPromised(product, new Core.Manifest.Manifest())))
@@ -611,6 +617,8 @@ public sealed partial class CapabilityRowModel : ObservableObject
     public bool NeedsPurchase { get; }
     public string InstalledText { get; } = "";
     public string UpdateText { get; } = "";
+    /// <summary>The newer version must be bought first: the link opens the store.</summary>
+    public bool PurchaseToUpdate { get; }
     public bool HasUpdate => UpdateText.Length > 0;
     public bool ShowInstalledText => IsInstalled && !HasUpdate;
     public string ExtraLine { get; } = "";
@@ -647,7 +655,13 @@ public sealed partial class CapabilityRowModel : ObservableObject
 
     [RelayCommand] private void AddToCart() { if (Product is not null && Page.Hub.PaymentsLive) Page.Hub.AddToCart(Product); }
     [RelayCommand] private void OpenSite() => Page.Hub.OpenUrl(Page.Hub.SiteUrl(Product?.Site ?? Page.Track.Site));
-    [RelayCommand] private Task Update() => Page.InstallAsync(Capability.Id);
+    [RelayCommand]
+    private Task Update()
+    {
+        if (!PurchaseToUpdate) return Page.InstallAsync(Capability.Id);
+        AddToCart();
+        return Task.CompletedTask;
+    }
     [RelayCommand] private void Details() { if (Product is not null) Page.Hub.OpenProduct(Product.Slug); }
     public bool HasDetails => Product is not null && !IsComing;
 }

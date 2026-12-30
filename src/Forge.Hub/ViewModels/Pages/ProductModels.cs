@@ -15,6 +15,12 @@ public sealed class ProductState
     public string? InstalledVersion { get; init; }
     public string? LatestVersion { get; init; }
     public bool HasUpdate { get; init; }
+    /// <summary>
+    /// A newer version is out that this account must buy first: why, in one line ("0.1.2 was free and stays yours. 0.2.0
+    /// is paid."). Null when there is none, or when an update it may have is waiting.
+    /// </summary>
+    public string? PurchaseWhy { get; init; }
+    public bool PurchaseToUpdate => IsInstalled && !HasUpdate && PurchaseWhy is not null;
     public string? Price { get; init; }
     public bool PaymentsLive { get; init; }
     public bool SignedIn { get; init; }
@@ -79,6 +85,7 @@ public sealed class ProductState
             InstalledVersion = installed,
             LatestVersion = latest,
             HasUpdate = TrackPlanner.HasUpdate(p, inputs),
+            PurchaseWhy = hub.IsSignedIn && parent is null ? ProductFacts.PurchaseToUpdate(p, inputs)?.Why : null,
             Price = hub.PriceOf(p),
             PaymentsLive = hub.PaymentsLive,
             SignedIn = hub.IsSignedIn,
@@ -114,6 +121,7 @@ public sealed class ProductState
         // Included with another paid tool: never offered on its own.
         if (IsIncluded) return productPage ? ($"Comes with {IncludedWithName}", false, true) : ("", false, false);
         if (NeedsPurchase) return PaymentsLive ? ("Add to cart", true, true) : ("Buying opens soon", false, true);
+        if (PurchaseToUpdate && PaymentsLive) return ("Purchase to update", true, true);
         if (IsInstalled) return HasUpdate ? ($"Update to {LatestVersion}", true, true) : ("Installed", false, true);
         if (!SignedIn && productPage) return ("Sign in to install", true, true);
         if (IsLabs) return ("Install the Labs build", true, true);
@@ -181,6 +189,7 @@ public sealed partial class PosterModel
     private Task Act()
     {
         if (State.NeedsPurchase) { if (State.PaymentsLive) _hub.AddToCart(Product); return Task.CompletedTask; }
+        if (State.PurchaseToUpdate) { if (State.PaymentsLive) _hub.AddToCart(Product); return Task.CompletedTask; }
         if (State.IsInstalled && State.HasUpdate) return _hub.UpdateProductAsync(Product);
         return _hub.InstallProductAsync(Product);
     }

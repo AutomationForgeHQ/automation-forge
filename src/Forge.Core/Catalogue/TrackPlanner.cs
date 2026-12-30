@@ -174,7 +174,7 @@ public static class TrackPlanner
         // Paid and not to be had: not on the account, or a free tier whose builds here are all below its floor. A free
         // tier with a build for this engine is Available: it installs as Lite.
         if (product.Plugins.Any(id => m.Plugin(id) is { IsPaid: true } p && !inputs.Has(id)
-                                      && FreeTiers.AccessOf(p, inputs) is PaidAccess.NotOwned or PaidAccess.NeedsLicence))
+                                      && FreeTiers.NothingToHave(p, inputs)))
             return ProductStatus.NeedsPurchase;
         if (inputs.Has(product.Plugins[0]))
             return HasUpdate(product, inputs) ? ProductStatus.Update : ProductStatus.Installed;
@@ -211,7 +211,10 @@ public static class TrackPlanner
         if (!inputs.Installed.TryGetValue(id, out var have)) return null;
         if (inputs.Pins.ContainsKey(id)) return null;
         // The build this account may have: a free-tier one updates to the newest free-tier build, never below the floor.
-        var latest = inputs.Manifest.Plugin(id) is { } plugin ? FreeTiers.BuildFor(plugin, inputs) : null;
+        if (inputs.Manifest.Plugin(id) is not { } plugin) return null;
+        // Agent access waits with a tool that must be bought first (FreeTiers.WaitsFor).
+        if (FreeTiers.WaitsFor(plugin, inputs) is not null) return null;
+        var latest = FreeTiers.BuildFor(plugin, inputs);
         return latest is not null && IsNewer(latest.Version, have) ? latest.Version : null;
     }
 
@@ -344,6 +347,8 @@ public static class TrackPlanner
                     dropped.Add(p.Id);
                     drops.Add(new PlanDrop(p.Id, "not-owned", $"{Display(cat, p.Id)} is not on your account."));
                     break;
+                case PaidAccess.KeepsFree when FreeTiers.FreeBuild(p, inputs) is not null: break;
+                case PaidAccess.KeepsFree:
                 case PaidAccess.NeedsLicence:
                     dropped.Add(p.Id);
                     drops.Add(new PlanDrop(p.Id, "needs-licence", FreeTiers.NeedsLicenceLine(Display(cat, p.Id),
@@ -516,13 +521,26 @@ public static class ProductFacts
         product.Price == "free-tier" && !FreeTierLive(product, inputs) && PriceKey(product, inputs) == "paid";
 
     /// <summary>
-    /// "Owned": every paid component is held in full (licensed, or held at all when it has no free tier). Never true for a
-    /// product that runs as its free tier, and never for a free product.
+    /// "Owned": every paid component is held by a licensed route (or held at all, when the account service did not say how).
+    /// Never true for a product that runs as its free tier or that was added while it was free, and never for a free product.
     /// </summary>
     public static bool Owned(Product product, PlanInputs inputs)
     {
         var paid = product.Plugins.Select(id => inputs.Manifest.Plugin(id)).Where(p => p is { IsPaid: true }).ToList();
-        return paid.Count > 0 && paid.All(p => FreeTiers.IsLicensed(p!.Id, inputs) || FreeTiers.TierOf(p.Id, inputs) is null && inputs.Owned.Contains(p.Id));
+        return paid.Count > 0 && paid.All(p => FreeTiers.IsLicensed(p!.Id, inputs));
+    }
+
+    /// <summary>
+    /// The newer version of an installed product that must be bought first, and the sentence that says why. Null when there
+    /// is none, or when it is pinned: a pinned tool stays as it is.
+    /// </summary>
+    public static (string Version, string Why)? PurchaseToUpdate(Product product, PlanInputs inputs)
+    {
+        foreach (var id in product.Plugins)
+            if (inputs.Manifest.Plugin(id) is { IsPaid: true } p && inputs.Installed.TryGetValue(id, out var have) && !inputs.Pins.ContainsKey(id)
+                && FreeTiers.PurchaseToUpdate(p, have, inputs) is { } newest)
+                return (newest.Version, FreeTiers.PurchaseLine(have, newest.Version, FreeTiers.FreeBuild(p, inputs)?.Version));
+        return null;
     }
 
     /// <summary>

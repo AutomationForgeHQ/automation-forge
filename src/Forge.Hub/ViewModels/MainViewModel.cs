@@ -835,6 +835,8 @@ public partial class MainViewModel : ViewModelBase
                 if (_manifest.Plugin(id) is not { } p) continue;
                 var access = inputs is null ? (p.IsPaid && !_owned.Contains(p.Id) ? PaidAccess.NotOwned : PaidAccess.Full) : FreeTiers.AccessOf(p, inputs);
                 var build = inputs is null ? p.Latest(engine, Channel) : FreeTiers.BuildFor(p, inputs) ?? p.Latest(engine, Channel);
+                // Added while it was free, and no free build for this engine: only buying brings one.
+                if (access == PaidAccess.KeepsFree && FreeTiers.FreeBuild(p, inputs!) is null) access = PaidAccess.NotOwned;
                 var includedWith = access is PaidAccess.NotOwned && AccountCatalogue?.Plugin(p.Id)?.IncludedWith is { Length: > 0 } parent
                     ? Catalogue?.ProductOfComponent(parent)?.Name ?? AccountCatalogue.Plugin(parent)?.Name ?? parent : null;
                 group.Plugins.Add(new PluginRow(p, build, _state.Find(Target, p.Id), this, _entitlements.IsSignedIn, _owned.Contains(p.Id))
@@ -844,6 +846,8 @@ public partial class MainViewModel : ViewModelBase
                     IncludedWithName = includedWith,
                     Engine = engine,
                     BuiltFor = EngineChoice.BuiltFor(p, Channel),
+                    PaidUpdate = inputs is not null && _state.Find(Target, p.Id) is { } have ? FreeTiers.PurchaseToUpdate(p, have.Version, inputs)?.Version : null,
+                    WaitsFor = inputs is not null && _state.Find(Target, p.Id) is not null ? FreeTiers.WaitsFor(p, inputs)?.Id : null,
                     AlsoLine = inputs is not null && TrackPlanner.NewerVersion(p.Id, inputs with { Pins = NoPins }) is not null ? UpdateRun.For([p.Id], inputs).Preview : "",
                 });
             }
@@ -1130,13 +1134,21 @@ public sealed partial class PluginRow(PluginInfo plugin, VersionInfo? latest, In
     public bool IsFreeTier => Tier is not null;
     /// <summary>Not on the account; or held by a preview claim only, with every build here below the free tier's floor.</summary>
     public bool NeedsPurchase => IsPaid && Access is PaidAccess.NotOwned or PaidAccess.NeedsLicence;
-    public bool HasUpdate => FreeTiers.OffersUpdate(Installed?.Version, Latest?.Version, IsFreeTier);
+    /// <summary>The newer build this installed copy could have, that must be bought first (<see cref="FreeTiers.PurchaseToUpdate"/>).</summary>
+    public string? PaidUpdate { get; init; }
+    /// <summary>An installed plugin this one needs, which must be bought before both can be updated (<see cref="FreeTiers.WaitsFor"/>).</summary>
+    public string? WaitsFor { get; init; }
+    private bool IsNewer => FreeTiers.OffersUpdate(Installed?.Version, Latest?.Version, IsFreeTier || Access == PaidAccess.KeepsFree);
+    /// <summary>There is a newer version and it has to be bought: the button opens the store, and it is no part of "Update all".</summary>
+    public bool PurchaseToUpdate => SignedIn && Installed is not null && IncludedWithName is null && (PaidUpdate is not null || WaitsFor is not null && IsNewer);
+    public bool HasUpdate => IsNewer && !PurchaseToUpdate;
 
     private string LatestLabel => Latest is null ? "" : Latest.Channel == Settings.Nightly ? $"{Latest.Version} · nightly" : Latest.Version;
 
     public string VersionLine =>
         Latest is null ? EngineChoice.NoBuildLine(BuiltFor)
         : Installed is null ? $"{LatestLabel} available"
+        : PurchaseToUpdate ? $"{Installed.Version} installed · {PaidUpdate ?? LatestLabel} available"
         : HasUpdate ? $"{Installed.Version} installed → {LatestLabel}"
         : $"{Installed.Version} installed";
 
@@ -1144,9 +1156,10 @@ public sealed partial class PluginRow(PluginInfo plugin, VersionInfo? latest, In
         Latest is null ? EngineChoice.NoBuildStatus(Engine, BuiltFor)
         : !SignedIn ? "sign in to install"
         : NeedsPurchase && IncludedWithName is { } parent ? $"comes with {parent}"
+        : PurchaseToUpdate ? "newer version is paid"
         : Access == PaidAccess.NeedsLicence ? "paid · needs a licence"
         : NeedsPurchase ? "paid · not on your account"
-        : Installed is null ? (IsFreeTier ? $"paid · installs as {FreeTiers.Word(Tier)}" : Owned ? "on your account" : "not installed")
+        : Installed is null ? (IsFreeTier ? $"paid · installs as {FreeTiers.Word(Tier)}" : Access == PaidAccess.KeepsFree ? "paid now · the free version is yours" : Owned ? "on your account" : "not installed")
         : IsFreeTier && !HasUpdate ? $"up to date · runs as {FreeTiers.Word(Tier)}"
         : HasUpdate ? "update available"
         : "up to date";
@@ -1155,12 +1168,13 @@ public sealed partial class PluginRow(PluginInfo plugin, VersionInfo? latest, In
         Latest is null ? "—"
         : !SignedIn ? "Sign in"
         : NeedsPurchase && IncludedWithName is not null ? "—"
+        : PurchaseToUpdate ? "Purchase to update"
         : NeedsPurchase ? "Add to cart"
         : Installed is null ? (IsFreeTier ? $"Install {FreeTiers.Word(Tier)}" : "Install")
         : HasUpdate ? "Update"
         : "Installed";
 
-    public bool CanAct => Latest is not null && (!SignedIn || NeedsPurchase && IncludedWithName is null || !NeedsPurchase && (Installed is null || HasUpdate));
+    public bool CanAct => Latest is not null && (!SignedIn || PurchaseToUpdate || NeedsPurchase && IncludedWithName is null || !NeedsPurchase && (Installed is null || HasUpdate));
     public bool CanUninstall => Installed is not null;
     public bool IsCurrent => Installed is not null && !HasUpdate;
 
@@ -1177,14 +1191,19 @@ public sealed partial class PluginRow(PluginInfo plugin, VersionInfo? latest, In
     [ObservableProperty] private bool _notesOpen;
 
     /// <summary>What an update of this row changes besides it, or why it has to wait: "Also updates MeshForge."</summary>
-    public string AlsoLine { get; init; } = "";
-    public bool HasAlsoLine => AlsoLine.Length > 0 && HasUpdate;
+    public string AlsoLine { get => PurchaseToUpdate ? PurchaseLine : _alsoLine; init => _alsoLine = value; }
+    private readonly string _alsoLine = "";
+    public bool HasAlsoLine => AlsoLine.Length > 0 && (HasUpdate || PurchaseToUpdate);
+    private string PurchaseLine => PaidUpdate is { } newest
+        ? FreeTiers.PurchaseLine(Installed!.Version, newest, Access == PaidAccess.KeepsFree ? Latest?.Version : null)
+        : $"The update needs the newest {WaitsFor}, which is paid.";
 
     [RelayCommand] private void ShowChanges() => NotesOpen = !NotesOpen;
 
     [RelayCommand(CanExecute = nameof(CanAct))]
     private Task Act() =>
         !SignedIn ? owner.SignInFromRowAsync()
+        : PurchaseToUpdate ? Run(() => owner.OpenBuyPage(PaidUpdate is null ? WaitsFor! : Id))
         : NeedsPurchase ? Run(() => owner.OpenBuyPage(Id))
         : owner.InstallAsync(this);
 

@@ -282,8 +282,9 @@ public sealed partial class InstalledRowModel : ObservableObject
     private readonly LibraryPageViewModel _page;
 
     private InstalledRowModel(LibraryPageViewModel page, Product? product, string id, string name, string type, int indent,
-        string version, string? newer, bool pinned, ChipModel? stage, IReadOnlyList<Core.Manifest.ChangelogEntry> notes, string alsoLine)
+        string version, string? newer, bool pinned, ChipModel? stage, IReadOnlyList<Core.Manifest.ChangelogEntry> notes, string alsoLine, bool purchase)
     {
+        PurchaseToUpdate = purchase;
         AlsoLine = alsoLine;
         _page = page;
         Product = product;
@@ -312,7 +313,11 @@ public sealed partial class InstalledRowModel : ObservableObject
         var notes = newer is null ? [] : inputs.Manifest.Plugin(id)?.ChangesBetween(version, newer) ?? [];
         var pinned = inputs.Pins.ContainsKey(id);
         var also = newer is null || pinned ? "" : UpdateRun.For([id], inputs).Preview;
-        return new InstalledRowModel(page, product, id, name, type, indent, version, newer, pinned, stage, notes, also);
+        // A newer version this account must buy first: it says so, and the link opens the store.
+        var plugin = inputs.Manifest.Plugin(id);
+        var paid = !pinned && page.Hub.IsSignedIn && page.Hub.PaymentsLive && plugin is not null ? FreeTiers.PurchaseToUpdate(plugin, version, inputs) : null;
+        if (paid is not null) also = FreeTiers.PurchaseLine(version, paid.Version, FreeTiers.FreeBuild(plugin!, inputs)?.Version);
+        return new InstalledRowModel(page, product, id, name, type, indent, version, newer, pinned, stage, notes, also, paid is not null);
     }
 
     public Product? Product { get; }
@@ -329,11 +334,13 @@ public sealed partial class InstalledRowModel : ObservableObject
     public bool HasStage => Stage is not null;
     public IReadOnlyList<Core.Manifest.ChangelogEntry> Notes { get; }
     public bool HasNotes => Notes.Count > 0;
-    public bool HasUpdate => Newer is not null && !Pinned;
+    /// <summary>A newer version is out that must be bought first (Hub 0.4.7): no update, and no part of "Update all".</summary>
+    public bool PurchaseToUpdate { get; }
+    public bool HasUpdate => (Newer is not null || PurchaseToUpdate) && !Pinned;
     /// <summary>Under the row: "Also updates MeshForge and Agent access for MeshForge.", or why the update has to wait.</summary>
     public string AlsoLine { get; }
     public bool HasAlsoLine => AlsoLine.Length > 0;
-    public string StateLine => Pinned ? $"Pinned at {Version}" : Newer is null ? "Up to date" : $"Update to {Newer}";
+    public string StateLine => Pinned ? $"Pinned at {Version}" : PurchaseToUpdate ? "Purchase to update" : Newer is null ? "Up to date" : $"Update to {Newer}";
     public bool CanPin => Product is not null && !Pinned && Indent == 0;
     public bool CanUnpin => Product is not null && Pinned && Indent == 0;
     public string LicenceLine { get; } = "";
@@ -343,7 +350,12 @@ public sealed partial class InstalledRowModel : ObservableObject
     [ObservableProperty] private bool _notesOpen;
 
     [RelayCommand] private void ToggleNotes() => NotesOpen = !NotesOpen;
-    [RelayCommand] private Task DoUpdate() => Newer is null ? Task.CompletedTask : _page.UpdateIds([Id]);
+    [RelayCommand]
+    private Task DoUpdate()
+    {
+        if (PurchaseToUpdate) { _page.Hub.OpenBuyPage(Id); return Task.CompletedTask; }
+        return Newer is null ? Task.CompletedTask : _page.UpdateIds([Id]);
+    }
     [RelayCommand] private void Pin() { if (Product is not null) _page.Hub.Pin(Product); }
     [RelayCommand] private void Unpin() { if (Product is not null) _page.Hub.Unpin(Product); }
     [RelayCommand] private void ShowComponents() => _page.Hub.ShowComponentsFor(Id);
