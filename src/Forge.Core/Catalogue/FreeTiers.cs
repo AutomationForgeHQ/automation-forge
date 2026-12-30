@@ -161,8 +161,18 @@ public static class FreeTiers
         inputs.Offers?.Plugin(plugin.Id)?.FreeVersions?
             .Where(v => v.Engine == inputs.Engine && (inputs.Channel == Settings.Nightly || (v.Channel ?? Settings.Stable) == Settings.Stable) && Cloud.PlainVersion.Parse(v.Version) is not null)
             .OrderByDescending(v => Cloud.PlainVersion.Parse(v.Version)!.Value)
-            .Select(v => new VersionInfo { Version = v.Version, Engine = v.Engine, Platform = v.Platform ?? "Win64", Channel = v.Channel ?? Settings.Stable, ReleasedAt = v.ReleasedAt ?? "" })
+            .Select(AsBuild)
             .FirstOrDefault();
+
+    /// <summary>
+    /// The free version the window chose, for the elevated helper, which only gets "id@version": the list of releases no
+    /// longer has it. Null when the offer does not list it.
+    /// </summary>
+    public static VersionInfo? FreeBuild(string id, string version, string engine, Cloud.AccountCatalogue? offers) =>
+        offers?.Plugin(id)?.FreeVersions?.Where(v => v.Version == version && v.Engine == engine).Select(AsBuild).FirstOrDefault();
+
+    private static VersionInfo AsBuild(Cloud.AccountVersion v) =>
+        new() { Version = v.Version, Engine = v.Engine, Platform = v.Platform ?? "Win64", Channel = v.Channel ?? Settings.Stable, ReleasedAt = v.ReleasedAt ?? "" };
 
     /// <summary>
     /// The newer build an installed copy could have, that this account must buy first; null when there is none, or when a

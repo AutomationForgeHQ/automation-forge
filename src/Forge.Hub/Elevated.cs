@@ -70,6 +70,7 @@ public static class Elevated
             var failures = 0;
             // id@version: the window chose that build (a free tier's newest free-tier build); a bare id takes the newest.
             var chosen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            Forge.Core.Cloud.AccountCatalogue? offers = null;
             ids = ids.Select(x =>
             {
                 var at = x.IndexOf('@');
@@ -86,7 +87,9 @@ public static class Elevated
                 var p = manifest.Plugin(id);
                 if (p is null) { Say($"unknown plugin: {id}"); failures++; continue; }
                 var v = chosen.TryGetValue(id, out var want)
-                    ? p.Versions.FirstOrDefault(x => x.Version == want && x.Engine == e.Version) ?? p.Latest(e.Version, channel)
+                    ? p.Versions.FirstOrDefault(x => x.Version == want && x.Engine == e.Version)
+                      ?? Forge.Core.Catalogue.FreeTiers.FreeBuild(id, want, e.Version, offers ??= Forge.Core.Cloud.AccountCatalogue.GetAsync(http).GetAwaiter().GetResult())
+                      ?? p.Latest(e.Version, channel)
                     : p.Latest(e.Version, channel);
                 if (v is null) { guard.Failed(id, wasHere); Say($"skipped: {id} has no {channel} release for UE {e.Version}"); continue; }
                 Say($"start: {id} {v.Version}");
