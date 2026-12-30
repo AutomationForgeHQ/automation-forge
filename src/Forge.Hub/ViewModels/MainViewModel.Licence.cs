@@ -209,9 +209,22 @@ public partial class MainViewModel
             NeedsLicenceLine = how == PaidAccess.NeedsLicence
                 ? $"{FreeTiers.NeedsLicenceLine(p.Id, latest?.Version, tier, FreeTiers.FloorOf(p.Id, access))} Buy it at {CloudConfig.PluginsUrl}"
                 : null,
+            NewestVersion = latest?.Version,
+            PaidUpdate = installed is null ? null : FreeTiers.PurchaseToUpdate(p, installed.Version, access)?.Version,
+            FreeVersion = how == PaidAccess.KeepsFree ? FreeTiers.BuildFor(p, access)?.Version : null,
+            WaitsFor = installed is null || _manifest is null || Target is null ? null
+                : FreeTiers.WaitsFor(p, _manifest, id => _state.Find(Target, id)?.Version, access)?.Id,
             Licence = p.IsPaid ? LicenceSnapshot.For(p.Id, major) : null,
         };
     }
+
+    /// <summary>
+    /// An installed copy this account may not change without buying: it stays as it is, also when another tool brings it along.
+    /// Without this, installing a tool that needs it would put the older free version over it, or stop on a refusal.
+    /// </summary>
+    internal bool StaysAsItIs(PluginInfo plugin) =>
+        Access() is { } access && _entitlements.IsSignedIn && Target is not null && _state.Find(Target, plugin.Id) is { } have
+        && FreeTiers.AccessOf(plugin, access) is PaidAccess.KeepsFree or PaidAccess.NotOwned && FreeTiers.UpdateFor(plugin, have.Version, access) is null;
 
     /// <summary>
     /// The build of a plugin this account may install on the selected engine: the newest, or its newest free-tier

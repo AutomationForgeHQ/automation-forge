@@ -53,6 +53,14 @@ internal static class Program
           { "id": "PerformanceForge", "price": { "amount": 7999, "currency": "usd" }, "forSale": true, "released": true, "tier": null } ] }
         """;
 
+    /// <summary>MotionForge Quality as it is: free up to 0.1.2, paid from 0.2.0.</summary>
+    private const string OffersFreeOnce = """
+        { "payments": "stripe", "plugins": [
+          { "id": "MotionForgeQuality", "name": "MotionForge Quality", "price": { "amount": 4999, "currency": "usd" }, "forSale": true, "released": true, "tier": null,
+            "versions": [ { "version": "0.2.0", "engine": "5.8", "platform": "Win64", "channel": "stable", "freeTier": false } ],
+            "freeVersions": [ { "version": "0.1.2", "engine": "5.8", "platform": "Win64", "channel": "stable", "releasedAt": "2026-11-05T10:00:00Z" } ] } ] }
+        """;
+
     /// <summary>An account API older than the free-tier fields: no tier, no tierSince, no versions.</summary>
     private const string OffersOld = """
         { "payments": "stripe", "plugins": [
@@ -148,6 +156,13 @@ internal static class Program
         // A free plugin one version behind, with release notes: Remove, What's new and Update (0.4.4's widest row).
         Scenario("free_update_notes", ["skinforge"], offers: OffersOld, owned: [], licensed: null, receipts: [("SkinForgeToolset", "0.3.0")],
             toolsetNotes: true);
+
+        // Free up to 0.1.2, paid from 0.2.0 (0.4.7): added while it was free, with the free copy, with none, and after buying.
+        Scenario("free_once_installed", ["motionforge"], offers: OffersFreeOnce, owned: ["MotionForgeQuality"], licensed: [],
+            receipts: [("MotionForgeQuality", "0.1.2")]);
+        Scenario("free_once_not_installed", ["motionforge"], offers: OffersFreeOnce, owned: ["MotionForgeQuality"], licensed: [], receipts: []);
+        Scenario("free_once_bought", ["motionforge"], offers: OffersFreeOnce, owned: ["MotionForgeQuality"], licensed: ["MotionForgeQuality"],
+            receipts: [("MotionForgeQuality", "0.1.2")]);
 
 #if !HUB044
         static Dictionary<string, (string how, string since, int maxMajor)> Products(string how) => new()

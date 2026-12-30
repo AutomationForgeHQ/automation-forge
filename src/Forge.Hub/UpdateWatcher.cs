@@ -1,6 +1,9 @@
 using System.Text.Json;
 using Forge.Core;
+using Forge.Core.Catalogue;
+using Forge.Core.Cloud;
 using Forge.Core.Engines;
+using Forge.Core.Entitlements;
 using Forge.Core.Installs;
 using Forge.Core.Manifest;
 using Forge.Core.Releases;
@@ -99,18 +102,19 @@ public sealed class UpdateWatcher : IDisposable
             var (manifest, _) = await _manifest.GetAsync(ct: ct);
             await _releases.MergeIntoAsync(manifest, ct: ct);
             var state = new InstallState();
+            var inputs = await AccessAsync(ct);
             var pending = new List<PendingUpdate>();
 
             foreach (var engine in EngineLocator.Find())
             {
                 var target = InstallTarget.Engine(engine);
                 foreach (var i in state.On(target))
-                    if (Newer(manifest, i, engine.Version) is { } to) pending.Add(new PendingUpdate(i.Plugin, i.Version, to, target.Label));
+                    if (Newer(manifest, i, engine.Version, inputs, id => state.Find(target, id)?.Version) is { } to) pending.Add(new PendingUpdate(i.Plugin, i.Version, to, target.Label));
             }
             foreach (var i in state.Items.Where(i => i.TargetKind == "project"))
             {
                 var projectDir = Path.GetDirectoryName(Path.GetDirectoryName(i.TargetRoot));
-                if (Newer(manifest, i, i.Engine) is { } to) pending.Add(new PendingUpdate(i.Plugin, i.Version, to, Path.GetFileName(projectDir) ?? "project"));
+                if (Newer(manifest, i, i.Engine, inputs, id => state.Items.FirstOrDefault(x => x.TargetRoot == i.TargetRoot && string.Equals(x.Plugin, id, StringComparison.OrdinalIgnoreCase))?.Version) is { } to) pending.Add(new PendingUpdate(i.Plugin, i.Version, to, Path.GetFileName(projectDir) ?? "project"));
             }
 
             HubRelease? hub = null;
@@ -139,9 +143,35 @@ public sealed class UpdateWatcher : IDisposable
         finally { _gate.Release(); }
     }
 
-    private string? Newer(Manifest manifest, InstalledPlugin installed, string engineVersion)
+    /// <summary>
+    /// What the signed-in account may have, so that a version it would have to buy is not announced as an update. Null when
+    /// nobody is signed in or the account service did not answer: then the newest version counts, as before.
+    /// </summary>
+    private async Task<AccessInputs?> AccessAsync(CancellationToken ct)
+    {
+        try
+        {
+            var account = new FirebaseEntitlements(_http);
+            if (!account.IsSignedIn) return null;
+            var owned = await account.OwnedAsync(ct);
+            return new AccessInputs
+            {
+                Engine = "", Channel = _settings.Channel, Owned = owned,
+                Licensed = FreeTiers.LicensedNow(await account.LicensedAsync(ct), _licence.Snapshot(), owned),
+                Offers = await AccountCatalogue.GetAsync(_http, ct: ct),
+            };
+        }
+        catch (Exception ex) when (ex is EntitlementException or HttpRequestException or IOException or JsonException or InvalidOperationException) { return null; }
+    }
+
+    private string? Newer(Manifest manifest, InstalledPlugin installed, string engineVersion, AccessInputs? account, Func<string, string?> here)
     {
         var p = manifest.Plugin(installed.Plugin);
+        if (p is not null && account is not null)
+        {
+            var inputs = account with { Engine = engineVersion };
+            return FreeTiers.WaitsFor(p, manifest, here, inputs) is null ? FreeTiers.UpdateFor(p, installed.Version, inputs)?.Version : null;
+        }
         var latest = p?.Latest(engineVersion, _settings.Channel);
         return latest is not null && latest.Version != installed.Version ? latest.Version : null;
     }

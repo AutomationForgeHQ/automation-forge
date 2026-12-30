@@ -862,7 +862,11 @@ public partial class MainViewModel : ViewModelBase
     private async Task RunAsync(string[] ids, bool uninstall = false)
     {
         if (_manifest is null || Target is null || SelectedEngine is null) return;
-        if (!uninstall) ids = _manifest.WithHubPlugin(ids, Target.Kind).ToArray();
+        if (!uninstall)
+        {
+            ids = _manifest.WithHubPlugin(ids, Target.Kind).Where(id => _manifest.Plugin(id) is not { } p || !StaysAsItIs(p)).ToArray();
+            if (ids.Length == 0) return;
+        }
         Busy = true;
         try
         {
@@ -1021,6 +1025,7 @@ public sealed partial class PluginRow(PluginInfo plugin, PluginRowState state, I
         Latest is null ? State.NoBuildLine
         : Installed is null ? $"{LatestLabel} available"
         : HasUpdate ? $"{Installed.Version} installed → {LatestLabel}"
+        : State.PurchaseToUpdate ? $"{Installed.Version} installed · {State.PaidUpdate ?? LatestLabel} available"
         : $"{Installed.Version} installed";
 
     public string Status => State.Status;
@@ -1032,6 +1037,8 @@ public sealed partial class PluginRow(PluginInfo plugin, PluginRowState state, I
     public bool HasLicenceLine => LicenceLine.Length > 0 || CanRestoreLicence;
     public bool CanRestoreLicence => State.CanRestoreLicence;
     public bool CanBuyFull => State.CanBuyFull;
+    public string BuyLabel => State.BuyLabel;
+    public string BuyTip => State.BuyTip;
 
     public bool CanAct => State.CanAct;
     public bool CanUninstall => Installed is not null;
@@ -1052,7 +1059,7 @@ public sealed partial class PluginRow(PluginInfo plugin, PluginRowState state, I
     private Task Act() => State.Action switch
     {
         RowAction.SignIn => owner.SignInFromRowAsync(),
-        RowAction.Buy => Run(() => owner.OpenBuyPage(Id)),
+        RowAction.Buy => Run(() => owner.OpenBuyPage(State.NeedsPurchase ? Id : State.WaitsFor ?? Id)),
         RowAction.Install => owner.InstallAsync(this),
         _ => Task.CompletedTask,
     };
