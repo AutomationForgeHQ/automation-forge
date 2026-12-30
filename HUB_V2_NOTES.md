@@ -1,7 +1,7 @@
 # Kovati Hub v2: build notes
 
 Working notes for Kovati Hub v2, built from `KOVATI_HUB_V2_UX_SPEC.md` (19 November 2026). Betas 0.5.0-beta.1 to
-beta.9 are public, as GitHub pre-releases (`kovati-hub-v*`); 0.5.0-beta.10 is prepared here and not released yet.
+beta.10 are public, as GitHub pre-releases (`kovati-hub-v*`).
 
 ## Slice 0: three technical tests (19 November 2026, 02:30)
 
@@ -514,7 +514,7 @@ shows when the Hub last looked.
 
 MotionForge Quality was free up to 0.1.2 and is paid from 0.2.0. Whoever added it while it was free keeps the free
 versions; the account service serves those and refuses the paid ones (catalogue `freeVersions`). Up to beta.9 the Hub
-still offered 0.2.0 as an update. No tag `kovati-hub-v0.5.0-beta.10` exists yet.
+still offered 0.2.0 as an update.
 
 - **Access** (`FreeTiers.AccessOf`): a paid plugin without a free tier, held without a licence, is `KeepsFree`: its
   newest free version is the build it gets. Held by nobody, a copy on this computer is `NotOwned`, no longer `Full`. When
