@@ -15,7 +15,7 @@ public class PluginRowStateTests
 {
     /// <summary>A row as the window builds it (MainViewModel.RowState), from the rules and a licence standing.</summary>
     private static PluginRowState Row(string id, AccessInputs inputs, Manifest.Manifest? manifest = null, string? installed = null,
-        bool signedIn = true, ProductLicence? licence = null)
+        bool signedIn = true, ProductLicence? licence = null, Func<string, string?>? here = null)
     {
         var m = manifest ?? TestManifest();
         var p = m.Plugin(id)!;
@@ -31,6 +31,10 @@ public class PluginRowStateTests
             Owned = inputs.Owned.Contains(id),
             Access = how,
             Tier = tier,
+            NewestVersion = latest?.Version,
+            PaidUpdate = installed is null ? null : FreeTiers.PurchaseToUpdate(p, installed, inputs)?.Version,
+            FreeVersion = how == PaidAccess.KeepsFree ? FreeTiers.BuildFor(p, inputs)?.Version : null,
+            WaitsFor = installed is null || here is null ? null : FreeTiers.WaitsFor(p, m, here, inputs)?.Id,
             NeedsLicenceLine = how == PaidAccess.NeedsLicence ? FreeTiers.NeedsLicenceLine(id, latest?.Version, tier, FreeTiers.FloorOf(id, inputs)) : null,
             Licence = p.IsPaid ? licence ?? new ProductLicence(LicenceStanding.NoLicenceYet) : null,
         };
@@ -68,8 +72,86 @@ public class PluginRowStateTests
         Assert.Equal("", r.LicenceLine); // no tier: nothing may say it is limited
         Assert.False(r.CanRestoreLicence);
 
-        var held = Row("PerformanceForge", Inputs(owned: ["PerformanceForge"], licensed: []));
+        var held = Row("PerformanceForge", Inputs(owned: ["PerformanceForge"], licensed: ["PerformanceForge"]));
         Assert.Equal(("on your account", "Install", RowAction.Install), (held.Status, held.ActionLabel, held.Action));
+    }
+
+    // ── a newer version that must be bought (0.4.7) ──────────────────────
+
+    private static AccessInputs Claimed => Inputs(OffersFreeOnce, owned: ["MotionForgeQuality"], licensed: []);
+
+    [Fact]
+    public void A_free_version_with_a_paid_one_after_it_says_Purchase_to_update_and_why()
+    {
+        var r = Row("MotionForgeQuality", Claimed, FreeOnceManifest(), installed: "0.1.2", licence: NotLicensed);
+        Assert.Equal(("newer version is paid", "Purchase to update", RowAction.Buy), (r.Status, r.ActionLabel, r.Action));
+        Assert.True(r.CanAct);
+        Assert.False(r.HasUpdate);  // no part of "Update all" or of the number of updates
+        Assert.False(r.CanBuyFull); // the main button is the purchase
+        Assert.Equal("0.1.2 was free and stays yours. 0.2.0 is paid.", r.LicenceLine);
+    }
+
+    [Fact]
+    public void An_older_free_copy_still_updates_to_the_last_free_version()
+    {
+        var r = Row("MotionForgeQuality", Claimed, FreeOnceManifest(), installed: "0.1.0", licence: NotLicensed);
+        Assert.Equal(("update available", "Update", RowAction.Install, "0.1.2"), (r.Status, r.ActionLabel, r.Action, r.Offered!.Version));
+        Assert.True(r.HasUpdate);
+        Assert.True(r.CanBuyFull);
+        Assert.Equal("Buy", r.BuyLabel);
+        Assert.Equal("Buy it on the web, then update to 0.2.0.", r.BuyTip);
+    }
+
+    [Fact]
+    public void Not_installed_the_free_version_can_still_be_installed()
+    {
+        var r = Row("MotionForgeQuality", Claimed, FreeOnceManifest(), licence: NotLicensed);
+        Assert.Equal(("paid now · the free version is yours", "Install", RowAction.Install, "0.1.2"), (r.Status, r.ActionLabel, r.Action, r.Offered!.Version));
+        Assert.Equal("0.1.2 was free and stays yours. 0.2.0 is paid.", r.LicenceLine);
+    }
+
+    [Fact]
+    public void A_paid_copy_from_before_stays_and_offers_nothing_older()
+    {
+        var r = Row("MotionForgeQuality", Claimed, FreeOnceManifest(), installed: "0.2.0", licence: NotLicensed);
+        Assert.False(r.HasUpdate);
+        Assert.False(r.PurchaseToUpdate);
+        Assert.Equal(("installed · newer versions are paid", "Buy"), (r.Status, r.ActionLabel));
+    }
+
+    [Fact]
+    public void A_copy_the_account_does_not_hold_says_Purchase_to_update()
+    {
+        var r = Row("MotionForgeQuality", Inputs(OffersFreeOnce, licensed: []), FreeOnceManifest(), installed: "0.1.2", licence: NotLicensed);
+        Assert.Equal(("newer version is paid", "Purchase to update", RowAction.Buy), (r.Status, r.ActionLabel, r.Action));
+        Assert.Equal("0.2.0 is paid. Your 0.1.2 stays as it is.", r.LicenceLine);
+        Assert.False(r.HasUpdate);
+    }
+
+    [Fact]
+    public void A_buyer_gets_a_normal_update()
+    {
+        var r = Row("MotionForgeQuality", Inputs(OffersFreeOnce, owned: ["MotionForgeQuality"], licensed: ["MotionForgeQuality"]), FreeOnceManifest(), installed: "0.1.2", licence: Bought);
+        Assert.Equal(("update available", "Update", RowAction.Install, "0.2.0"), (r.Status, r.ActionLabel, r.Action, r.Offered!.Version));
+        Assert.Equal("Licensed · bought 20 Nov 2026", r.LicenceLine);
+    }
+
+    [Fact]
+    public void A_free_toolset_of_a_paid_plugin_waits_with_it()
+    {
+        Func<string, string?> here = _ => "0.1.2";
+        var r = Row("MotionForgeQualityMCP", Claimed, FreeOnceManifest(), installed: "0.1.2", here: here);
+        Assert.Equal(("newer version is paid", "Purchase to update", RowAction.Buy), (r.Status, r.ActionLabel, r.Action));
+        Assert.False(r.HasUpdate);
+        Assert.Equal("The update needs the newest MotionForgeQuality, which is paid.", r.LicenceLine);
+    }
+
+    [Fact]
+    public void Signed_out_a_copy_with_a_paid_update_says_sign_in()
+    {
+        var r = Row("MotionForgeQuality", Inputs(OffersFreeOnce), FreeOnceManifest(), installed: "0.1.2", signedIn: false, licence: new ProductLicence(LicenceStanding.SignedOut));
+        Assert.Equal(("Sign in", RowAction.SignIn), (r.ActionLabel, r.Action));
+        Assert.False(r.PurchaseToUpdate);
     }
 
     [Fact]

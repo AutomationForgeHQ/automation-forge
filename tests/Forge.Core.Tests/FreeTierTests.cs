@@ -126,9 +126,80 @@ public class FreeTierTests
         var perf = TestManifest().Plugin("PerformanceForge")!;
         Assert.Equal(PaidAccess.NotOwned, FreeTiers.AccessOf(perf, Inputs(licensed: [])));
         Assert.Null(FreeTiers.BuildFor(perf, Inputs(licensed: [])));
-        // A holder without a licence and no tier keeps the old rule: it installs.
-        Assert.Equal(PaidAccess.Full, FreeTiers.AccessOf(perf, Inputs(owned: ["PerformanceForge"], licensed: [])));
+        // A holder without a licence added it while it was free: no paid build, and the free one only when the offer lists it.
+        var claimed = Inputs(owned: ["PerformanceForge"], licensed: []);
+        Assert.Equal(PaidAccess.KeepsFree, FreeTiers.AccessOf(perf, claimed));
+        Assert.Null(FreeTiers.BuildFor(perf, claimed));
         // 0.4.4 never counted a copy that is merely installed; neither does 0.4.5 (no installed set in the inputs at all).
+    }
+
+    // ── free once, paid now ──────────────────────────────────────────────
+
+    /// <summary>MotionForge Quality as it is: 0.1.2 was free, 0.2.0 is paid, and the list of releases only has 0.2.0.</summary>
+    internal const string OffersFreeOnce = """
+        { "payments": "stripe", "plugins": [
+          { "id": "MotionForgeQuality", "price": { "amount": 4999, "currency": "usd" }, "forSale": true, "released": true, "tier": null,
+            "versions": [ { "version": "0.2.0", "engine": "5.8", "platform": "Win64", "channel": "stable", "freeTier": false } ],
+            "freeVersions": [
+              { "version": "0.1.0", "engine": "5.8", "platform": "Win64", "channel": "stable", "releasedAt": "2026-10-28T10:00:00Z" },
+              { "version": "0.1.2", "engine": "5.8", "platform": "Win64", "channel": "stable", "releasedAt": "2026-11-05T10:00:00Z" },
+              { "version": "0.1.3", "engine": "5.8", "platform": "Win64", "channel": "nightly", "releasedAt": "2026-11-06T10:00:00Z" },
+              { "version": "0.1.9", "engine": "5.9", "platform": "Win64", "channel": "stable", "releasedAt": "2026-11-07T10:00:00Z" } ] } ] }
+        """;
+
+    internal static Manifest.Manifest FreeOnceManifest() => new()
+    {
+        Plugins =
+        [
+            new PluginInfo { Id = "MotionForgeQuality", Distribution = "paid", Role = "core", Versions = [Build("0.2.0", "2026-12-01T10:00:00Z")] },
+            new PluginInfo { Id = "MotionForgeQualityMCP", Distribution = "open", Role = "toolset", Dependencies = ["MotionForgeQuality"], Versions = [Build("0.2.0", "2026-12-01T10:00:00Z")] },
+        ],
+    };
+
+    [Fact]
+    public void Added_while_free_keeps_the_last_free_version_and_gets_no_paid_one()
+    {
+        var q = FreeOnceManifest().Plugin("MotionForgeQuality")!;
+        var claimed = Inputs(OffersFreeOnce, owned: ["MotionForgeQuality"], licensed: []);
+        Assert.Equal(PaidAccess.KeepsFree, FreeTiers.AccessOf(q, claimed));
+        Assert.Equal("0.1.2", FreeTiers.BuildFor(q, claimed)!.Version); // this engine, this channel, the newest
+        Assert.Equal("0.1.3", FreeTiers.BuildFor(q, claimed with { Channel = Settings.Nightly })!.Version);
+
+        Assert.Equal("0.1.2", FreeTiers.UpdateFor(q, "0.1.0", claimed)!.Version);
+        Assert.Null(FreeTiers.UpdateFor(q, "0.1.2", claimed));
+        Assert.Null(FreeTiers.UpdateFor(q, "0.2.0", claimed)); // downloaded while the door was open: never taken back
+        Assert.Equal("0.2.0", FreeTiers.PurchaseToUpdate(q, "0.1.2", claimed)!.Version);
+        Assert.Null(FreeTiers.PurchaseToUpdate(q, "0.2.0", claimed));
+    }
+
+    [Fact]
+    public void A_buyer_updates_and_a_stranger_buys()
+    {
+        var q = FreeOnceManifest().Plugin("MotionForgeQuality")!;
+        var bought = Inputs(OffersFreeOnce, owned: ["MotionForgeQuality"], licensed: ["MotionForgeQuality"]);
+        Assert.Equal("0.2.0", FreeTiers.UpdateFor(q, "0.1.2", bought)!.Version);
+        Assert.Null(FreeTiers.PurchaseToUpdate(q, "0.1.2", bought));
+
+        // Not on the account at all, with a copy on this computer: no free version, no update, only the purchase.
+        var stranger = Inputs(OffersFreeOnce, licensed: []);
+        Assert.Equal(PaidAccess.NotOwned, FreeTiers.AccessOf(q, stranger));
+        Assert.Null(FreeTiers.BuildFor(q, stranger));
+        Assert.Null(FreeTiers.UpdateFor(q, "0.1.2", stranger));
+        Assert.Equal("0.2.0", FreeTiers.PurchaseToUpdate(q, "0.1.2", stranger)!.Version);
+
+        // The account service did not say who is licensed: holding counts, as before.
+        Assert.Equal(PaidAccess.Full, FreeTiers.AccessOf(q, Inputs(OffersFreeOnce, owned: ["MotionForgeQuality"])));
+    }
+
+    [Fact]
+    public void An_agent_toolset_waits_for_the_plugin_it_belongs_to()
+    {
+        var m = FreeOnceManifest();
+        var mcp = m.Plugin("MotionForgeQualityMCP")!;
+        Func<string, string?> here = id => id is "MotionForgeQuality" or "MotionForgeQualityMCP" ? "0.1.2" : null;
+        Assert.Equal("MotionForgeQuality", FreeTiers.WaitsFor(mcp, m, here, Inputs(OffersFreeOnce, owned: ["MotionForgeQuality"], licensed: []))!.Id);
+        Assert.Null(FreeTiers.WaitsFor(mcp, m, here, Inputs(OffersFreeOnce, owned: ["MotionForgeQuality"], licensed: ["MotionForgeQuality"])));
+        Assert.Null(FreeTiers.WaitsFor(mcp, m, _ => null, Inputs(OffersFreeOnce, licensed: [])));
     }
 
     [Theory]
