@@ -12,6 +12,17 @@ The file started with 0.4.3. The notes for 0.4.1 and 0.4.2 are copied from their
 to 0.4.0 were released without notes, so their sections were written afterwards from the commits that went into
 each one.
 
+## 0.4.7 — unreleased
+
+### Changed
+- **A newer version you would have to buy first is no longer offered as an update.** The button says **Purchase to update**
+  and opens the store, and the line under it says why, for example *0.1.2 was free and stays yours. 0.2.0 is paid.* Such a
+  version is not part of **Update all**, and the hub sends no notice about it.
+- **A plugin you added while it was free stays yours in its free version** after it becomes paid. You can still install
+  that version, and an older free copy still updates to the last free one.
+- **A free agent toolset waits with the plugin it belongs to**, so it is not updated past a plugin that stays as it is.
+- `forge list`, `forge install` and `forge update` follow the same rules and say what has to be bought.
+
 ## 0.4.6 — 2026-12-22
 
 ### Fixed
