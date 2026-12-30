@@ -35,7 +35,8 @@ public sealed partial class ProjectCardModel : ObservableObject
         var manifest = hub.Manifest;
         var cat = hub.Catalogue;
         Writable = editor != EditorOnProject.Yes && !report.IsReadOnly && report.Error is null;
-        var inputs = report.Plugins.Any(p => p.ProjectCopy is { ManagedByHub: true }) ? hub.InputsFor(report) : null;
+        // Also for a paid tool's newer version: whether it is an update or must be bought first.
+        var inputs = report.Plugins.Any(p => p.ProjectCopy is { ManagedByHub: true } || manifest?.Plugin(p.Id)?.IsPaid == true) ? hub.InputsFor(report) : null;
         foreach (var r in report.Plugins
                      .Select(p => new ProjectToolRowModel(this, p, cat?.ComponentName(p.Id) ?? p.Id, Latest(manifest, report, p.Id, hub.Channel), Writable, inputs))
                      .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
@@ -179,10 +180,15 @@ public sealed partial class ProjectToolRowModel : ObservableObject
         _isOn = state.Enabled;
         CanToggle = writable && state.Loaded is not null;
         var version = state.Loaded?.Version;
-        HasUpdate = latest is not null && version is { Length: > 0 } && TrackPlanner.IsNewer(latest, version);
+        var plugin = inputs?.Manifest.Plugin(state.Id);
+        var paid = card.Page.Hub.IsSignedIn && inputs is not null && plugin is not null && version is { Length: > 0 } ? FreeTiers.PurchaseToUpdate(plugin, version, inputs) : null;
+        // The free version from before it was paid is the newest this account may have.
+        if (inputs is not null && plugin is not null && FreeTiers.AccessOf(plugin, inputs) == PaidAccess.KeepsFree) Latest = latest = FreeTiers.FreeBuild(plugin, inputs)?.Version;
+        HasUpdate = paid is null && latest is not null && version is { Length: > 0 } && TrackPlanner.IsNewer(latest, version);
         CanUpdateHere = HasUpdate && state.ProjectCopy is { ManagedByHub: true } && writable && card.Report.Engine.IsInstalled;
         AlsoLine = CanUpdateHere && inputs is not null ? UpdateRun.For([state.Id], inputs).Preview : "";
-        UpdateElsewhereLine = HasUpdate && !CanUpdateHere
+        UpdateElsewhereLine = paid is not null ? $"Purchase to update: {paid.Version} is paid"
+            : HasUpdate && !CanUpdateHere
             ? state.ProjectCopy is null ? $"{latest} is out: update it for Unreal Engine {engine} in Library" : $"{latest} is out"
             : "";
         CanRemove = state.ProjectCopy is { ManagedByHub: true } && writable && card.Report.Engine.IsInstalled;

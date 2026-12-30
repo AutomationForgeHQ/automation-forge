@@ -120,18 +120,19 @@ public sealed class UpdateWatcher : IDisposable
             var found = await _releases.MergeIntoAsync(manifest, ct: ct);
             var sourcesChanged = _manifest.LastChanged || found.Changed;
             var state = new InstallState();
+            var inputs = await AccessAsync(manifest, ct);
             var pending = new List<PendingUpdate>();
 
             foreach (var engine in EngineLocator.Find())
             {
                 var target = InstallTarget.Engine(engine);
                 foreach (var i in state.On(target))
-                    if (Newer(manifest, i, engine.Version) is { } to) pending.Add(new PendingUpdate(i.Plugin, i.Version, to, target.Label));
+                    if (Newer(manifest, i, engine.Version, inputs, state.On(target)) is { } to) pending.Add(new PendingUpdate(i.Plugin, i.Version, to, target.Label));
             }
             foreach (var i in state.Items.Where(i => i.TargetKind == "project"))
             {
                 var projectDir = Path.GetDirectoryName(Path.GetDirectoryName(i.TargetRoot));
-                if (Newer(manifest, i, i.Engine) is { } to) pending.Add(new PendingUpdate(i.Plugin, i.Version, to, Path.GetFileName(projectDir) ?? "project"));
+                if (Newer(manifest, i, i.Engine, inputs, state.Items.Where(x => string.Equals(x.TargetRoot, i.TargetRoot, StringComparison.OrdinalIgnoreCase))) is { } to) pending.Add(new PendingUpdate(i.Plugin, i.Version, to, Path.GetFileName(projectDir) ?? "project"));
             }
 
             HubRelease? hub = null;
@@ -160,9 +161,37 @@ public sealed class UpdateWatcher : IDisposable
         finally { _gate.Release(); }
     }
 
-    private string? Newer(Manifest manifest, InstalledPlugin installed, string engineVersion)
+    /// <summary>
+    /// What the signed-in account may have, so that a version it would have to buy is not announced as an update. Null when
+    /// nobody is signed in or the account service did not answer: then the newest version counts, as before.
+    /// </summary>
+    private async Task<Forge.Core.Catalogue.PlanInputs?> AccessAsync(Manifest manifest, CancellationToken ct)
+    {
+        try
+        {
+            var account = new Forge.Core.Entitlements.FirebaseEntitlements(_http);
+            if (!account.IsSignedIn) return null;
+            var owned = await account.OwnedAsync(ct);
+            return new Forge.Core.Catalogue.PlanInputs
+            {
+                Catalogue = new Forge.Core.Catalogue.Catalogue(), Manifest = manifest, Engine = "", Channel = _settings.Channel, TargetKind = "engine",
+                Owned = owned, SignedIn = true,
+                Licensed = Forge.Core.Catalogue.FreeTiers.LicensedNow(await account.LicensedAsync(ct), _licence.Snapshot(), owned),
+                Offers = await Forge.Core.Cloud.AccountCatalogue.GetAsync(_http, ct: ct),
+            };
+        }
+        catch (Exception ex) when (ex is Forge.Core.Entitlements.EntitlementException or HttpRequestException or IOException or JsonException or InvalidOperationException) { return null; }
+    }
+
+    private string? Newer(Manifest manifest, InstalledPlugin installed, string engineVersion, Forge.Core.Catalogue.PlanInputs? account, IEnumerable<InstalledPlugin> here)
     {
         var p = manifest.Plugin(installed.Plugin);
+        if (p is not null && account is not null)
+        {
+            var there = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var i in here) there[i.Plugin] = i.Version;
+            return Forge.Core.Catalogue.TrackPlanner.NewerVersion(p.Id, account with { Engine = engineVersion, Installed = there });
+        }
         var latest = p?.Latest(engineVersion, _settings.Channel);
         return latest is not null && latest.Version != installed.Version ? latest.Version : null;
     }

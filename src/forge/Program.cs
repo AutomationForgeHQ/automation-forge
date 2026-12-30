@@ -152,6 +152,9 @@ list.SetAction(async (parse, ct) =>
     var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
     var engineVersion = target.version;
     var owned = await OwnedOrEmptyAsync(ct);
+    // Signed in: a newer version that must be bought first is not called an update.
+    var access = entitlements.IsSignedIn
+        ? await AccessInputsAsync(manifest, engineVersion, channel, target.target.Kind, owned, parse.GetValue(offlineOpt), ct) with { Installed = InstalledOn(target.target, manifest) } : null;
     Console.WriteLine($"manifest {manifest.GeneratedAt}{(fromCache ? " (cached)" : "")} · target {target.target.Label} · channel {channel}"
                       + (entitlements.IsSignedIn ? $" · account {entitlements.AccountLabel}" : " · not signed in (forge login)"));
     foreach (var set in manifest.Sets)
@@ -163,7 +166,10 @@ list.SetAction(async (parse, ct) =>
             var p = manifest.Plugin(id); if (p is null) continue;
             var latest = p.Latest(engineVersion, channel);
             var installed = state.Find(target.target, p.Id);
-            var status = installed is null ? "" : latest is null ? $"installed {installed.Version}" : installed.Version == latest.Version ? "installed" : $"installed {installed.Version}, update available";
+            var status = installed is null ? "" : latest is null ? $"installed {installed.Version}" : installed.Version == latest.Version ? "installed"
+                : access is not null && FreeTiers.PurchaseToUpdate(p, installed.Version, access) is not null ? $"installed {installed.Version}, purchase to update"
+                : access is not null && FreeTiers.WaitsFor(p, access) is { } first ? $"installed {installed.Version}, purchase {first.Id} to update"
+                : $"installed {installed.Version}, update available";
             var avail = EngineChoice.ListColumn(p, engineVersion, channel);
             var standing = owned.Contains(p.Id) ? "yours" : p.IsPaid ? "paid" : "free";
             Console.WriteLine($"  {p.Id,-28} {p.Role,-9} {standing,-6} {avail,-16} {status}");
@@ -236,9 +242,20 @@ install.SetAction(async (parse, ct) =>
     var named = wanted.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
     // A pinned plugin is updated when it is named, never because something named needs it (as in Kovati Hub).
     order.RemoveAll(p => pins.ContainsKey(p.Id) && installed.ContainsKey(p.Id) && !named.Contains(p.Id));
+    // Installed here, and only a purchase brings a newer one: it stays, also when something else needs it.
+    foreach (var p in order.ToList())
+        if (installed.TryGetValue(p.Id, out var have) && FreeTiers.PurchaseToUpdate(p, have, access) is { } paid)
+        {
+            Console.WriteLine($"  {p.Id} stays at {have}: {paid.Version} is paid. Purchase to update at {CloudConfig.PluginsUrl}#{p.Id}");
+            order.Remove(p);
+        }
+    if (order.Count == 0) return 5;
+    // Added while it was free: the version from that time is what this account may install.
+    foreach (var p in order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.KeepsFree && FreeTiers.FreeBuild(p, access) is not null))
+        Console.WriteLine($"  {p.Id}: {FreeTiers.FreeBuild(p, access)!.Version} was free and stays yours, so that is what installs. Newer versions are paid: {CloudConfig.PluginsUrl}#{p.Id}");
     // A plugin with no build for this engine is not a matter of buying: the loop below says which engine it is built for.
     var needsBuying = order.Where(p => FreeTiers.NeedsBuying(p, access)).ToList();
-    var unbought = needsBuying.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NotOwned).Select(p => p.Id).ToList();
+    var unbought = needsBuying.Where(p => FreeTiers.AccessOf(p, access) is PaidAccess.NotOwned or PaidAccess.KeepsFree).Select(p => p.Id).ToList();
     var belowFloor = needsBuying.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NeedsLicence && !installed.ContainsKey(p.Id)).ToList();
     foreach (var p in belowFloor)
         Console.Error.WriteLine($"  {FreeTiers.NeedsLicenceLine(p.Id, p.Latest(engineVersion, channel)?.Version, FreeTiers.TierOf(p.Id, access), FreeTiers.FloorOf(p.Id, access))} Buy it at {CloudConfig.PluginsUrl}");
@@ -370,6 +387,18 @@ update.SetAction(async (parse, ct) =>
     var elsewhere = ProvidedTo(target.target, manifest) ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     var access = await AccessInputsAsync(manifest, target.version, channel, target.target.Kind, await OwnedOrEmptyAsync(ct), parse.GetValue(offlineOpt), ct)
         with { Installed = installed, ProvidedElsewhere = elsewhere, Pins = pins };
+    // What must be bought first is named, not tried; agent access waits with the tool it belongs to.
+    var toBuy = 0;
+    foreach (var p in pending.ToList())
+    {
+        var line = FreeTiers.PurchaseToUpdate(p, installed[p.Id], access) is { } paid ? $"{paid.Version} is paid. Purchase to update at {CloudConfig.PluginsUrl}#{p.Id}"
+            : FreeTiers.WaitsFor(p, access) is { } first ? $"its update needs the newest {first.Id}, which is paid." : null;
+        if (line is null) continue;
+        Console.WriteLine($"  {p.Id} stays at {installed[p.Id]}: {line}");
+        pending.Remove(p);
+        toBuy++;
+    }
+    if (pending.Count == 0 && toBuy > 0) { Console.WriteLine($"Everything else on {target.target.Label} is current."); return 0; }
     var run = UpdateRun.For(pending.Select(p => p.Id), access, id => id);
     SayRun(run, run.Steps.Where(s => s.Asked).Select(s => s.Id));
     if (run.Steps.Count == 0)

@@ -139,6 +139,7 @@ public sealed partial class ProductPageViewModel : PageViewModel
         if (Hub.Inputs() is { } pageInputs ? ProductFacts.FreeTierPromised(Product, pageInputs) : ProductFacts.FreeTierPromised(Product, Hub.Manifest ?? new Manifest()))
             ButtonLine = "A free tier is planned. Today this is the full version.";
         if (State.IsInstalled && State.HasUpdate && Hub.UpdatePreviewOf(Product) is { Length: > 0 } also) ButtonLine = also;
+        if (State.PurchaseToUpdate) ButtonLine = State.PurchaseWhy!;
         LicenceLine = Hub.LicenceLineOf(Product);
         CanRestoreLicence = Hub.CanRestoreLicenceFor(Product);
         OnThisComputer = !State.IsInstalled ? "Not installed."
@@ -213,6 +214,7 @@ public sealed partial class ProductPageViewModel : PageViewModel
         if (State.IsIncluded) return Task.CompletedTask;
         if (State.NeedsPurchase) { if (State.PaymentsLive) Hub.AddToCart(Product); return Task.CompletedTask; }
         if (!Hub.IsSignedIn) return Hub.SignInCommand.ExecuteAsync(null);
+        if (State.PurchaseToUpdate) { if (State.PaymentsLive) Hub.AddToCart(Product); return Task.CompletedTask; }
         if (State.IsInstalled && State.HasUpdate) return Hub.UpdateProductAsync(Product);
         return Hub.InstallProductWithEnginesAsync(Product);
     }

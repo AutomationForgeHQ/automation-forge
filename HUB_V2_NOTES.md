@@ -1,7 +1,7 @@
 # Kovati Hub v2: build notes
 
 Working notes for Kovati Hub v2, built from `KOVATI_HUB_V2_UX_SPEC.md` (19 November 2026). Betas 0.5.0-beta.1 to
-beta.8 are public, as GitHub pre-releases (`kovati-hub-v*`); 0.5.0-beta.9 is prepared here and not released yet.
+beta.10 are public, as GitHub pre-releases (`kovati-hub-v*`).
 
 ## Slice 0: three technical tests (19 November 2026, 02:30)
 
@@ -509,3 +509,27 @@ shows when the Hub last looked.
     dotnet test tests/Forge.Core.Tests                               # planner, catalogue, checklist, updates, hub-state
     src/forge/bin/Debug/net9.0/forge.exe install --track animation --dry-run [--agents]
     dotnet run --project tests/Forge.Hub.Snapshots -- <out dir> screens   # every screen, headless, from fixed data
+
+## 0.5.0-beta.10: Purchase to update (30 December 2026)
+
+MotionForge Quality was free up to 0.1.2 and is paid from 0.2.0. Whoever added it while it was free keeps the free
+versions; the account service serves those and refuses the paid ones (catalogue `freeVersions`). Up to beta.9 the Hub
+still offered 0.2.0 as an update.
+
+- **Access** (`FreeTiers.AccessOf`): a paid plugin without a free tier, held without a licence, is `KeepsFree`: its
+  newest free version is the build it gets. Held by nobody, a copy on this computer is `NotOwned`, no longer `Full`. When
+  the account service did not say how it is held (offline), everything is as before.
+- **Words**: "Purchase to update" and one line that says why, on the product page, the poster, the track page, the
+  library, Components and the project card. It opens the store, it is no part of "Update all" or of the count, and no
+  notice is sent about it.
+- **Agent access waits with its tool** (`FreeTiers.WaitsFor`): "Updates with MotionForge Quality".
+- **The price chip** says Paid when the list of releases does, also when the catalogue in the Hub is older.
+- `forge list`, `install` and `update` follow the same rules.
+
+Release notes (the pre-release page):
+
+    A newer version you would have to buy first is no longer offered as an update. The button says Purchase to update,
+    opens the store, and the line under it says why. A plugin you added while it was free stays yours in its free version.
+
+    Beta: installs beside the Automation Forge Hub, which keeps working. Both use the same sign-in, licence and list of
+    installed tools. To sign out or switch accounts, quit the other Hub first.

@@ -190,8 +190,129 @@ public class FreeTierTests
         var materials = TrackPlanner.Plan(inputs.Catalogue.Track("worldbuilding")!, new TrackSelection(["materials"], new Dictionary<string, IReadOnlyCollection<string>>()), inputs);
         Assert.Contains(materials.Drops, d => d.Id == "PerformanceForge" && d.Reason == "not-owned" && d.Message == "PerformanceForge is not on your account.");
         Assert.Equal(ProductStatus.NeedsPurchase, TrackPlanner.StatusOf(inputs.Catalogue.Product("performanceforge")!, inputs));
-        // A holder without a licence and no tier keeps the old rule: it installs.
-        Assert.Equal(PaidAccess.Full, FreeTiers.AccessOf(perf, Inputs(Released(), owned: ["PerformanceForge"], licensed: [])));
+        // A holder without a licence added it while it was free: no paid build, and the free one only when the offer lists it.
+        var claimed = Inputs(Released(), owned: ["PerformanceForge"], licensed: []);
+        Assert.Equal(PaidAccess.KeepsFree, FreeTiers.AccessOf(perf, claimed));
+        Assert.Null(FreeTiers.BuildFor(perf, claimed));
+        Assert.Equal(ProductStatus.NeedsPurchase, TrackPlanner.StatusOf(claimed.Catalogue.Product("performanceforge")!, claimed));
+    }
+
+    // ── free once, paid now ──────────────────────────────────────────────
+
+    /// <summary>MotionForge Quality as it is: free up to 0.1.2, paid from 0.2.0, and the list of releases only has 0.2.0.</summary>
+    private const string OffersFreeOnce = """
+        { "payments": "stripe", "plugins": [
+          { "id": "MotionForgeQuality", "price": { "amount": 4999, "currency": "usd" }, "forSale": true, "released": true, "tier": null,
+            "versions": [ { "version": "0.2.0", "engine": "5.8", "platform": "Win64", "channel": "stable", "freeTier": false } ],
+            "freeVersions": [
+              { "version": "0.1.0", "engine": "5.8", "platform": "Win64", "channel": "stable", "releasedAt": "2026-10-28T10:00:00Z" },
+              { "version": "0.1.2", "engine": "5.8", "platform": "Win64", "channel": "stable", "releasedAt": "2026-11-05T10:00:00Z" },
+              { "version": "0.1.9", "engine": "5.9", "platform": "Win64", "channel": "stable", "releasedAt": "2026-11-07T10:00:00Z" } ] } ] }
+        """;
+
+    private static PlanInputs FreeOnce(string[] owned, string[]? licensed, params (string id, string version)[] installed)
+    {
+        var m = Fixtures.Manifest();
+        var q = m.Plugin("MotionForgeQuality")!;
+        q.Distribution = "paid";
+        q.Versions = [Build("0.2.0", "2026-12-01T10:00:00Z")];
+        m.Plugin("MotionForgeQualityToolset")!.Versions = [Build("0.1.2", "2026-11-05T10:00:00Z"), Build("0.2.0", "2026-12-01T10:00:00Z")];
+        return Inputs(m, OffersFreeOnce, owned, licensed, installed.ToDictionary(i => i.id, i => i.version));
+    }
+
+    private const string Quality = "MotionForgeQuality";
+    private const string QualityAgents = "MotionForgeQualityToolset";
+
+    [Fact]
+    public void Added_while_free_keeps_the_last_free_version_and_is_asked_to_buy_the_paid_one()
+    {
+        var inputs = FreeOnce([Quality], [], (Quality, "0.1.2"));
+        var q = inputs.Manifest.Plugin(Quality)!;
+        Assert.Equal(PaidAccess.KeepsFree, FreeTiers.AccessOf(q, inputs));
+        Assert.Equal("0.1.2", FreeTiers.BuildFor(q, inputs)!.Version);
+        Assert.Null(TrackPlanner.NewerVersion(Quality, inputs));
+        Assert.Equal("0.2.0", FreeTiers.PurchaseToUpdate(q, "0.1.2", inputs)!.Version);
+        Assert.Equal("0.1.2 was free and stays yours. 0.2.0 is paid.", FreeTiers.PurchaseLine("0.1.2", "0.2.0", "0.1.2"));
+        Assert.Equal("0.2.0 is paid. Your 0.1.1 stays as it is.", FreeTiers.PurchaseLine("0.1.1", "0.2.0", null));
+        // No part of the updates, the count, or "Update all".
+        Assert.DoesNotContain(UpdatePlanner.Build(inputs).Rows, r => r.Parts.Any(x => x.Id == Quality));
+
+        // An older free copy still goes to the last free version, and a paid one from before is never taken back.
+        var older = FreeOnce([Quality], [], (Quality, "0.1.0"));
+        Assert.Equal("0.1.2", TrackPlanner.NewerVersion(Quality, older));
+        Assert.Null(FreeTiers.PurchaseToUpdate(q, "0.1.0", older));
+        var paid = FreeOnce([Quality], [], (Quality, "0.2.0"));
+        Assert.Null(TrackPlanner.NewerVersion(Quality, paid));
+        Assert.Null(FreeTiers.PurchaseToUpdate(q, "0.2.0", paid));
+        Assert.DoesNotContain(UpdateRun.For([Quality], paid).Steps, s => s.To == "0.1.2" && s.Id == Quality);
+    }
+
+    [Fact]
+    public void The_elevated_helper_finds_the_free_version_the_window_chose()
+    {
+        var offers = AccountCatalogue.Parse(OffersFreeOnce);
+        Assert.Equal("0.1.2", FreeTiers.FreeBuild("motionforgequality", "0.1.2", "5.8", offers)!.Version);
+        Assert.Null(FreeTiers.FreeBuild("MotionForgeQuality", "0.2.0", "5.8", offers)); // the paid one is never a free version
+        Assert.Null(FreeTiers.FreeBuild("MotionForgeQuality", "0.1.2", "5.9", offers));
+        Assert.Null(FreeTiers.FreeBuild("MotionForgeQuality", "0.1.2", "5.8", null));
+    }
+
+    [Fact]
+    public void A_buyer_updates_and_a_copy_the_account_does_not_hold_is_asked_to_buy()
+    {
+        var bought = FreeOnce([Quality], [Quality], (Quality, "0.1.2"));
+        Assert.Equal("0.2.0", TrackPlanner.NewerVersion(Quality, bought));
+        Assert.Null(FreeTiers.PurchaseToUpdate(bought.Manifest.Plugin(Quality)!, "0.1.2", bought));
+
+        var stranger = FreeOnce([], [], (Quality, "0.1.2"));
+        Assert.Equal(PaidAccess.NotOwned, FreeTiers.AccessOf(stranger.Manifest.Plugin(Quality)!, stranger));
+        Assert.Null(TrackPlanner.NewerVersion(Quality, stranger));
+        Assert.Equal("0.2.0", FreeTiers.PurchaseToUpdate(stranger.Manifest.Plugin(Quality)!, "0.1.2", stranger)!.Version);
+
+        // The account service did not say how it is held (offline): holding or having it counts, as before.
+        Assert.Equal(PaidAccess.Full, FreeTiers.AccessOf(stranger.Manifest.Plugin(Quality)!, FreeOnce([], null, (Quality, "0.1.2"))));
+    }
+
+    [Fact]
+    public void Agent_access_waits_with_the_tool_it_belongs_to()
+    {
+        var inputs = FreeOnce([Quality], [], (Quality, "0.1.2"), (QualityAgents, "0.1.2"));
+        Assert.Equal(Quality, FreeTiers.WaitsFor(inputs.Manifest.Plugin(QualityAgents)!, inputs)!.Id);
+        Assert.Null(TrackPlanner.NewerVersion(QualityAgents, inputs));
+        Assert.DoesNotContain(UpdatePlanner.Build(inputs).Rows, r => r.Parts.Any(x => x.Id is Quality or QualityAgents));
+
+        // Asked for by name, it is held with the reason, and nothing goes over the free version.
+        var run = UpdateRun.For([QualityAgents], inputs);
+        Assert.DoesNotContain(run.Steps, s => s.Id is Quality or QualityAgents);
+        Assert.Contains(run.Held, h => h.Id == QualityAgents && h.Reason == HoldReason.NeedsLicence);
+        // Not installed yet: the newest agent access does not go over the free version either.
+        Assert.DoesNotContain(UpdateRun.For([QualityAgents], FreeOnce([Quality], [], (Quality, "0.1.2"))).Steps, s => s.Id == QualityAgents);
+        Assert.DoesNotContain(UpdateRun.For([QualityAgents], FreeOnce([Quality], [])).Steps, s => s.Id == QualityAgents);
+
+        var bought = FreeOnce([Quality], [Quality], (Quality, "0.1.2"), (QualityAgents, "0.1.2"));
+        Assert.Null(FreeTiers.WaitsFor(bought.Manifest.Plugin(QualityAgents)!, bought));
+        Assert.Equal("0.2.0", TrackPlanner.NewerVersion(QualityAgents, bought));
+    }
+
+    [Fact]
+    public void The_product_says_why_and_is_not_called_owned()
+    {
+        var inputs = FreeOnce([Quality], [], (Quality, "0.1.2"));
+        var product = inputs.Catalogue.ProductOfComponent(Quality)!;
+        Assert.Equal(ProductStatus.Installed, TrackPlanner.StatusOf(product, inputs));
+        Assert.Equal(("0.2.0", "0.1.2 was free and stays yours. 0.2.0 is paid."), ProductFacts.PurchaseToUpdate(product, inputs));
+        Assert.False(ProductFacts.Owned(product, inputs));
+        // Pinned: it stays as it is, and says nothing.
+        Assert.Null(ProductFacts.PurchaseToUpdate(product, inputs with { Pins = new Dictionary<string, string> { [Quality] = "0.1.2" } }));
+
+        var bought = FreeOnce([Quality], [Quality], (Quality, "0.1.2"));
+        Assert.Null(ProductFacts.PurchaseToUpdate(product, bought));
+        Assert.True(ProductFacts.Owned(product, bought));
+        Assert.Equal(ProductStatus.Update, TrackPlanner.StatusOf(product, bought));
+
+        // Not installed: the free version can still be had by whoever added it, and by nobody else.
+        Assert.NotEqual(ProductStatus.NeedsPurchase, TrackPlanner.StatusOf(product, FreeOnce([Quality], [])));
+        Assert.Equal(ProductStatus.NeedsPurchase, TrackPlanner.StatusOf(product, FreeOnce([], [])));
     }
 
     [Theory]
