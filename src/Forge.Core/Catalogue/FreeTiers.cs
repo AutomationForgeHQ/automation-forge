@@ -98,8 +98,18 @@ public static class FreeTiers
         inputs.Offers?.Plugin(plugin.Id)?.FreeVersions?
             .Where(v => v.Engine == inputs.Engine && (inputs.Channel == Settings.Nightly || (v.Channel ?? Settings.Stable) == Settings.Stable) && PlainVersion.Parse(v.Version) is not null)
             .OrderByDescending(v => PlainVersion.Parse(v.Version)!.Value)
-            .Select(v => new VersionInfo { Version = v.Version, Engine = v.Engine, Platform = v.Platform ?? "Win64", Channel = v.Channel ?? Settings.Stable, ReleasedAt = v.ReleasedAt ?? "" })
+            .Select(AsBuild)
             .FirstOrDefault();
+
+    /// <summary>
+    /// The free version the window chose, for the elevated helper, which only gets "id@version": the list of releases no
+    /// longer has it. Null when the offer does not list it.
+    /// </summary>
+    public static VersionInfo? FreeBuild(string id, string version, string engine, AccountCatalogue? offers) =>
+        offers?.Plugin(id)?.FreeVersions?.Where(v => v.Version == version && v.Engine == engine).Select(AsBuild).FirstOrDefault();
+
+    private static VersionInfo AsBuild(AccountVersion v) =>
+        new() { Version = v.Version, Engine = v.Engine, Platform = v.Platform ?? "Win64", Channel = v.Channel ?? Settings.Stable, ReleasedAt = v.ReleasedAt ?? "" };
 
     private static bool Newer(string offered, string installed) =>
         SemVer.TryParse(offered, out var o) && SemVer.TryParse(installed, out var i) ? o > i : offered != installed;

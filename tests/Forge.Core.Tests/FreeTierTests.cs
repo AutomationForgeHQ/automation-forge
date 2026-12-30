@@ -173,6 +173,16 @@ public class FreeTierTests
     }
 
     [Fact]
+    public void The_elevated_helper_finds_the_free_version_the_window_chose()
+    {
+        var offers = AccountCatalogue.Parse(OffersFreeOnce);
+        Assert.Equal("0.1.2", FreeTiers.FreeBuild("motionforgequality", "0.1.2", "5.8", offers)!.Version);
+        Assert.Null(FreeTiers.FreeBuild("MotionForgeQuality", "0.2.0", "5.8", offers)); // the paid one is never a free version
+        Assert.Null(FreeTiers.FreeBuild("MotionForgeQuality", "0.1.2", "5.9", offers));
+        Assert.Null(FreeTiers.FreeBuild("MotionForgeQuality", "0.1.2", "5.8", null));
+    }
+
+    [Fact]
     public void A_buyer_updates_and_a_stranger_buys()
     {
         var q = FreeOnceManifest().Plugin("MotionForgeQuality")!;
