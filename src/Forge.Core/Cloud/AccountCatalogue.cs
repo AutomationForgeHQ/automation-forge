@@ -94,6 +94,11 @@ public sealed class AccountPlugin
     /// <summary>The plugin this one comes with (bought with another), or null.</summary>
     [JsonPropertyName("includedWith")] public string? IncludedWith { get; set; }
     [JsonPropertyName("versions")] public List<AccountVersion> Versions { get; set; } = [];
+    /// <summary>
+    /// For a plugin that was free and is paid now: the versions from when it was free. An account that added it then keeps
+    /// them, and gets no paid one. Empty for every other plugin, and from an API older than the field.
+    /// </summary>
+    [JsonPropertyName("freeVersions")] public List<AccountVersion>? FreeVersions { get; set; }
 
     /// <summary>The free tier when it is one this build knows ("lite", "trial"); anything else reads as none, so a typo never opens a download.</summary>
     [JsonIgnore] public string? FreeTier => Tier is "lite" or "trial" ? Tier : null;
@@ -118,6 +123,7 @@ public sealed class AccountVersion
     [JsonPropertyName("engine")] public string Engine { get; set; } = "";
     [JsonPropertyName("platform")] public string? Platform { get; set; }
     [JsonPropertyName("channel")] public string? Channel { get; set; }
+    [JsonPropertyName("releasedAt")] public string? ReleasedAt { get; set; }
     /// <summary>Null in an answer older than the field.</summary>
     [JsonPropertyName("freeTier")] public bool? FreeTier { get; set; }
 }

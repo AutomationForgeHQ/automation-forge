@@ -56,6 +56,7 @@ list.SetAction(async (parse, ct) =>
     var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
     var engineVersion = target.engine?.Version ?? "5.8";
     var owned = await OwnedOrEmptyAsync(ct);
+    var access = entitlements.IsSignedIn ? await AccessInputsAsync(engineVersion, channel, owned, parse.GetValue(offlineOpt), ct) : null;
     Console.WriteLine($"manifest {manifest.GeneratedAt}{(fromCache ? " (cached)" : "")} · target {target.target.Label} · channel {channel}"
                       + (entitlements.IsSignedIn ? $" · account {entitlements.AccountLabel}" : " · not signed in (forge login)"));
     foreach (var set in manifest.Sets)
@@ -67,7 +68,11 @@ list.SetAction(async (parse, ct) =>
             var p = manifest.Plugin(id); if (p is null) continue;
             var latest = p.Latest(engineVersion, channel);
             var installed = state.Find(target.target, p.Id);
-            var status = installed is null ? "" : installed.Version == latest?.Version ? "installed" : $"installed {installed.Version}, update available";
+            var status = installed is null ? "" : installed.Version == latest?.Version ? "installed"
+                : access is not null && FreeTiers.PurchaseToUpdate(p, installed.Version, access) is not null ? $"installed {installed.Version}, purchase to update"
+                : access is not null && FreeTiers.WaitsFor(p, manifest, x => state.Find(target.target, x)?.Version, access) is { } first ? $"installed {installed.Version}, purchase {first.Id} to update"
+                : access is not null && FreeTiers.UpdateFor(p, installed.Version, access) is null ? $"installed {installed.Version}"
+                : $"installed {installed.Version}, update available";
             var built = EngineChoice.BuiltFor(p, channel);
             var avail = latest is not null ? latest.Version : built.Count > 0 ? $"UE {string.Join(", ", built)} only" : "no release yet";
             var standing = owned.Contains(p.Id) ? "yours" : p.IsPaid ? "paid" : "free";
@@ -108,7 +113,19 @@ install.SetAction(async (parse, ct) =>
     // Free tiers (as in Kovati Hub 0.5.0-beta.7): a paid plugin the account does not hold licensed installs as its free
     // tier when its offer has one and a build for this engine is at or above the floor. Without those fields, as before.
     var access = await AccessInputsAsync(engineVersion, channel, owned, parse.GetValue(offlineOpt), ct);
-    var unbought = order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NotOwned).Select(p => p.Id).ToList();
+    // Installed here, and only a purchase brings a newer one: it stays, also when something else needs it.
+    foreach (var p in order.ToList())
+        if (state.Find(target.target, p.Id) is { } have && FreeTiers.PurchaseToUpdate(p, have.Version, access) is { } paid)
+        {
+            Console.WriteLine($"  {p.Id} stays at {have.Version}: {paid.Version} is paid. Purchase to update at {CloudConfig.PluginsUrl}#{p.Id}");
+            order.Remove(p);
+        }
+    if (order.Count == 0) return 5;
+    // Added while it was free: the version from that time is what this account may install.
+    foreach (var p in order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.KeepsFree && FreeTiers.BuildFor(p, access) is not null))
+        Console.WriteLine($"  {p.Id}: {FreeTiers.BuildFor(p, access)!.Version} was free and stays yours, so that is what installs. Newer versions are paid: {CloudConfig.PluginsUrl}#{p.Id}");
+    var unbought = order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NotOwned
+                                    || FreeTiers.AccessOf(p, access) == PaidAccess.KeepsFree && FreeTiers.BuildFor(p, access) is null).Select(p => p.Id).ToList();
     // A plugin with no build for this engine is not a matter of buying: the loop below says which engine it is built for.
     var belowFloor = order.Where(p => FreeTiers.AccessOf(p, access) == PaidAccess.NeedsLicence && p.Latest(engineVersion, channel) is not null).ToList();
     foreach (var p in belowFloor)
@@ -200,12 +217,32 @@ update.SetAction(async (parse, ct) =>
     var channel = parse.GetValue(channelOpt)!;
     var target = ResolveTarget(parse.GetValue(engineOpt), parse.GetValue(projectOpt), manifest, channel);
     var pending = new List<(PluginInfo p, VersionInfo v)>();
+    // Signed in, each copy goes to the newest build this account may have; what must be bought first is named, not tried.
+    var owned = await OwnedOrEmptyAsync(ct);
+    var toBuy = 0;
     foreach (var i in state.On(target.target))
     {
         var p = manifest.Plugin(i.Plugin); if (p is null) continue;
-        var latest = p.Latest(i.Engine, channel);
-        if (latest is not null && latest.Version != i.Version) pending.Add((p, latest));
+        var access = entitlements.IsSignedIn ? await AccessInputsAsync(i.Engine, channel, owned, parse.GetValue(offlineOpt), ct) : null;
+        if (access is null)
+        {
+            if (p.Latest(i.Engine, channel) is { } latest && latest.Version != i.Version) pending.Add((p, latest));
+            continue;
+        }
+        if (FreeTiers.PurchaseToUpdate(p, i.Version, access) is { } paid)
+        {
+            Console.WriteLine($"  {p.Id} stays at {i.Version}: {paid.Version} is paid. Purchase to update at {CloudConfig.PluginsUrl}#{p.Id}"); toBuy++;
+        }
+        else if (FreeTiers.UpdateFor(p, i.Version, access) is { } build)
+        {
+            if (FreeTiers.WaitsFor(p, manifest, x => state.Find(target.target, x)?.Version, access) is { } first)
+            {
+                Console.WriteLine($"  {p.Id} stays at {i.Version}: its update needs the newest {first.Id}, which is paid."); toBuy++;
+            }
+            else pending.Add((p, build));
+        }
     }
+    if (pending.Count == 0 && toBuy > 0) { Console.WriteLine("Everything else is current."); return 0; }
     if (pending.Count == 0) { Console.WriteLine("Everything is current."); return 0; }
     if (!entitlements.IsSignedIn) { Console.Error.WriteLine($"  {AnonymousEntitlements.SignInMessage}  (forge login)"); return 4; }
     if (!Installer.IsWritable(target.target.Root) && !parse.GetValue(noElevate) && !Elevation.IsElevated())

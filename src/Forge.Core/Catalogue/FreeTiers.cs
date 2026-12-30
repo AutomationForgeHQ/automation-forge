@@ -18,6 +18,8 @@ public enum PaidAccess
     NeedsLicence,
     /// <summary>Paid, no free tier, not on the account.</summary>
     NotOwned,
+    /// <summary>Paid now, and added to the account while it was free: the versions from that time stay, and no paid one comes.</summary>
+    KeepsFree,
 }
 
 /// <summary>
@@ -47,8 +49,8 @@ public sealed record AccessInputs
 /// (an older API, the account catalogue not read yet) everything is as it was in 0.4.4: a paid plugin installs only when
 /// the account holds it.
 ///
-/// One difference from the beta: a paid plugin without a free tier is Full only when the account holds it. The beta also
-/// counts a copy installed on the target; 0.4.4 never did, and a product without a free tier behaves exactly as in 0.4.4.
+/// A paid plugin without a free tier that the account holds without a licence was added while it was free: it keeps the
+/// free versions and is asked to buy the paid ones (0.4.7).
 /// </summary>
 public static class FreeTiers
 {
@@ -75,7 +77,7 @@ public static class FreeTiers
         if (!plugin.IsPaid) return PaidAccess.Free;
         if (IsLicensed(plugin.Id, inputs)) return PaidAccess.Full;
         if (TierOf(plugin.Id, inputs) is null)
-            return inputs.Owned.Contains(plugin.Id) ? PaidAccess.Full : PaidAccess.NotOwned;
+            return inputs.Owned.Contains(plugin.Id) ? PaidAccess.KeepsFree : PaidAccess.NotOwned;
         return FreeTierBuild(plugin, inputs) is not null ? PaidAccess.FreeTier : PaidAccess.NeedsLicence;
     }
 
@@ -84,8 +86,44 @@ public static class FreeTiers
     {
         PaidAccess.Free or PaidAccess.Full => plugin.Latest(inputs.Engine, inputs.Channel),
         PaidAccess.FreeTier => FreeTierBuild(plugin, inputs),
+        PaidAccess.KeepsFree => FreeBuild(plugin, inputs),
         _ => null,
     };
+
+    /// <summary>
+    /// The last version for this engine and channel from when a now paid plugin was free. The list of releases no longer
+    /// has it, so it comes from the account service's offer; the download answer brings its size and checksum.
+    /// </summary>
+    public static VersionInfo? FreeBuild(PluginInfo plugin, AccessInputs inputs) =>
+        inputs.Offers?.Plugin(plugin.Id)?.FreeVersions?
+            .Where(v => v.Engine == inputs.Engine && (inputs.Channel == Settings.Nightly || (v.Channel ?? Settings.Stable) == Settings.Stable) && PlainVersion.Parse(v.Version) is not null)
+            .OrderByDescending(v => PlainVersion.Parse(v.Version)!.Value)
+            .Select(v => new VersionInfo { Version = v.Version, Engine = v.Engine, Platform = v.Platform ?? "Win64", Channel = v.Channel ?? Settings.Stable, ReleasedAt = v.ReleasedAt ?? "" })
+            .FirstOrDefault();
+
+    private static bool Newer(string offered, string installed) =>
+        SemVer.TryParse(offered, out var o) && SemVer.TryParse(installed, out var i) ? o > i : offered != installed;
+
+    /// <summary>
+    /// The build an installed copy may be updated to by this account, or null when there is none for it. A free tier and a
+    /// kept free version only move forward: a newer copy, installed while it was allowed, is never replaced by an older one.
+    /// </summary>
+    public static VersionInfo? UpdateFor(PluginInfo plugin, string installed, AccessInputs inputs) =>
+        BuildFor(plugin, inputs) is { } build && build.Version != installed
+        && (AccessOf(plugin, inputs) is PaidAccess.Free or PaidAccess.Full || Newer(build.Version, installed)) ? build : null;
+
+    /// <summary>The newer build an installed copy could have, that this account must buy first; null when there is none.</summary>
+    public static VersionInfo? PurchaseToUpdate(PluginInfo plugin, string installed, AccessInputs inputs) =>
+        AccessOf(plugin, inputs) is PaidAccess.NotOwned or PaidAccess.NeedsLicence or PaidAccess.KeepsFree
+        && UpdateFor(plugin, installed, inputs) is null
+        && plugin.Latest(inputs.Engine, inputs.Channel) is { } newest && Newer(newest.Version, installed) ? newest : null;
+
+    /// <summary>
+    /// The installed plugin that <paramref name="plugin"/> needs and that must be bought before it can be updated. The two
+    /// belong together: the newest agent toolset over the free version of its plugin may not load, so it waits with it.
+    /// </summary>
+    public static PluginInfo? WaitsFor(PluginInfo plugin, Manifest.Manifest manifest, Func<string, string?> installed, AccessInputs inputs) =>
+        manifest.Closure(plugin).FirstOrDefault(d => d.Id != plugin.Id && installed(d.Id) is { } have && PurchaseToUpdate(d, have, inputs) is not null);
 
     /// <summary>The newest build for this engine and channel that the free tier serves; never one below the floor.</summary>
     public static VersionInfo? FreeTierBuild(PluginInfo plugin, AccessInputs inputs)

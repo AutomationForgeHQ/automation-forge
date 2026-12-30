@@ -26,6 +26,14 @@ public sealed record PluginRowState
     public string? Tier { get; init; }
     /// <summary>The sentence for a build below the free tier's floor (<see cref="PaidAccess.NeedsLicence"/>).</summary>
     public string? NeedsLicenceLine { get; init; }
+    /// <summary>The newest build there is, whether this account may have it or not.</summary>
+    public string? NewestVersion { get; init; }
+    /// <summary>The newer build this installed copy could have, that must be bought first (<see cref="FreeTiers.PurchaseToUpdate"/>).</summary>
+    public string? PaidUpdate { get; init; }
+    /// <summary>The version this account keeps from when the plugin was free (<see cref="PaidAccess.KeepsFree"/>).</summary>
+    public string? FreeVersion { get; init; }
+    /// <summary>An installed plugin this one needs, which must be bought before both can be updated (<see cref="FreeTiers.WaitsFor"/>).</summary>
+    public string? WaitsFor { get; init; }
     /// <summary>The licence's standing for this plugin, when it is paid.</summary>
     public ProductLicence? Licence { get; init; }
 
@@ -44,13 +52,27 @@ public sealed record PluginRowState
     private string Word => FreeTiers.Word(Tier);
 
     /// <summary>Paid, and nothing this account may install without buying it.</summary>
-    public bool NeedsPurchase => IsPaid && Access is PaidAccess.NotOwned or PaidAccess.NeedsLicence;
+    public bool NeedsPurchase => IsPaid && (Access is PaidAccess.NotOwned or PaidAccess.NeedsLicence
+                                            || Access == PaidAccess.KeepsFree && (Installed ? !FreeIsNewer : FreeVersion is null));
+
+    /// <summary>Added while it was free and paid now, with the free version to install or update to.</summary>
+    private bool OffersFree => Access == PaidAccess.KeepsFree && !NeedsPurchase;
+    private bool FreeIsNewer => FreeVersion is { } f && InstalledVersion is { } have
+                                && (!SemVer.TryParse(have, out var h) || !SemVer.TryParse(f, out var v) || v > h);
+
+    /// <summary>
+    /// There is a newer version, and it has to be bought: the button says "Purchase to update" and opens the store, and the
+    /// row is no part of "Update all" or of the number of updates.
+    /// </summary>
+    public bool PurchaseToUpdate => SignedIn && Installed && (PaidUpdate is not null && NeedsPurchase || WaitsFor is not null && IsUpdate);
 
     /// <summary>
     /// A different build is offered. A free tier only ever moves forward: a copy newer than its newest free-tier build
     /// (installed while licensed) is not "updated" down to it.
     /// </summary>
-    public bool HasUpdate =>
+    public bool HasUpdate => IsUpdate && !PurchaseToUpdate && !(SignedIn && NeedsPurchase);
+
+    private bool IsUpdate =>
         Installed && Released && InstalledVersion != Offered!.Version
         && (!IsFreeTier || !SemVer.TryParse(InstalledVersion, out var have) || !SemVer.TryParse(Offered.Version, out var offer) || offer > have);
 
@@ -58,7 +80,10 @@ public sealed record PluginRowState
         OtherEngineOnly ? $"not yet for UE {Engine}"
         : !Released ? "not released"
         : !SignedIn ? "sign in to install"
+        : PurchaseToUpdate ? "newer version is paid"
         : Access == PaidAccess.NeedsLicence ? "paid · needs a licence"
+        : Access == PaidAccess.KeepsFree && NeedsPurchase ? (Installed ? "installed · newer versions are paid" : "paid")
+        : OffersFree && !Installed ? "paid now · the free version is yours"
         : NeedsPurchase ? "paid · not on your account"
         : IsFreeTier ? (!Installed ? $"paid · free {(Tier == "trial" ? "trial" : "Lite tier")}" : HasUpdate ? $"{Word} · update available" : $"{Word} · up to date")
         : !Installed ? (Owned ? "on your account" : "not installed")
@@ -68,6 +93,7 @@ public sealed record PluginRowState
     public string ActionLabel =>
         !Released ? "—"
         : !SignedIn ? "Sign in"
+        : PurchaseToUpdate ? "Purchase to update"
         : NeedsPurchase ? (TierLive ? "Buy Full" : "Buy")
         : IsFreeTier ? (!Installed ? $"Install {Word}" : HasUpdate ? "Update" : "Installed")
         : !Installed ? (Owned ? "Install" : "Add & install")
@@ -77,13 +103,30 @@ public sealed record PluginRowState
     public RowAction Action =>
         !Released ? RowAction.None
         : !SignedIn ? RowAction.SignIn
-        : NeedsPurchase ? RowAction.Buy
+        : NeedsPurchase || PurchaseToUpdate ? RowAction.Buy
         : RowAction.Install;
 
-    public bool CanAct => Released && (!SignedIn || NeedsPurchase || !Installed || HasUpdate);
+    public bool CanAct => Released && (!SignedIn || NeedsPurchase || PurchaseToUpdate || !Installed || HasUpdate);
 
-    /// <summary>"Buy Full" beside the main button: a free-tier row, where the main button installs Lite.</summary>
-    public bool CanBuyFull => Released && SignedIn && IsFreeTier;
+    /// <summary>"Buy Full" beside the main button: a free-tier row, where the main button installs Lite, or "Buy" beside a free version.</summary>
+    public bool CanBuyFull => Released && SignedIn && (IsFreeTier || OffersFree);
+    public string BuyLabel => IsFreeTier ? "Buy Full" : "Buy";
+    public string BuyTip => IsFreeTier ? "Buy the full tool on the web. This copy becomes Full with no reinstall." : $"Buy it on the web, then update to {NewestVersion}.";
+
+    /// <summary>Why the newer version is not offered as an update, in one line under the row. Empty when that is not the case.</summary>
+    public string PurchaseLine
+    {
+        get
+        {
+            if (!SignedIn) return "";
+            if (WaitsFor is not null && PurchaseToUpdate && PaidUpdate is null) return $"The update needs the newest {WaitsFor}, which is paid.";
+            if (Access == PaidAccess.KeepsFree)
+                return !Installed ? (FreeVersion is null ? "" : $"{FreeVersion} was free and stays yours. {NewestVersion} is paid.")
+                    : FreeVersion is not null && (InstalledVersion == FreeVersion || FreeIsNewer) ? $"{FreeVersion} was free and stays yours. {NewestVersion} is paid."
+                    : PaidUpdate is not null ? $"{PaidUpdate} is paid. Your {InstalledVersion} stays as it is." : "";
+            return PurchaseToUpdate ? $"{PaidUpdate} is paid. Your {InstalledVersion} stays as it is." : "";
+        }
+    }
 
     /// <summary>The tooltip on the status: the account service's sentence when every build is below the floor.</summary>
     public string? StatusTip => Access == PaidAccess.NeedsLicence ? NeedsLicenceLine : null;
@@ -97,6 +140,7 @@ public sealed record PluginRowState
     {
         get
         {
+            if (PurchaseLine is { Length: > 0 } purchase) return purchase;
             if (!IsPaid || Licence is not { } l) return "";
             if (l.Standing == LicenceStanding.SignedOut && !Installed) return "";
             // Every build for this engine is below the free tier's floor and none is here: nothing "runs as Lite".

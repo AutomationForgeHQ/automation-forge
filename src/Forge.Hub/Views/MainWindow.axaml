@@ -168,8 +168,8 @@
                         <Button Classes="ghost" Content="Remove" Command="{Binding UninstallCommand}" IsVisible="{Binding CanUninstall}" />
                         <Button Classes="ghost" Content="What's new" Command="{Binding ShowChangesCommand}" IsVisible="{Binding CanShowChanges}"
                                 ToolTip.Tip="{Binding ChangesTip}" />
-                        <Button Classes="ghost" Content="Buy Full" Command="{Binding BuyFullCommand}" IsVisible="{Binding CanBuyFull}"
-                                ToolTip.Tip="Buy the full tool on the web. This copy becomes Full with no reinstall." />
+                        <Button Classes="ghost" Content="{Binding BuyLabel}" Command="{Binding BuyFullCommand}" IsVisible="{Binding CanBuyFull}"
+                                ToolTip.Tip="{Binding BuyTip}" />
                         <Button Classes="primary" Content="{Binding ActionLabel}" Command="{Binding ActCommand}" MinWidth="92" HorizontalContentAlignment="Center" />
                       </StackPanel>
                     </v:PluginRowPanel>
